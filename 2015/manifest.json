@@ -3,8 +3,8 @@
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "35a2fb1cb365129ff950bdbe35b111d5edff0990d3e5e87a9800a28638fd3839",
-   "size": 14030336
+   "sha256": "2ed8498b7807430eac131d95a167c364c3f2bb6c4bb3849293cdcf48fa6c7e06",
+   "size": 14024192
   },
   {
    "path": "README.md",
@@ -110,6 +110,11 @@
    "path": "versions/2015/garderobe_2015.json",
    "sha256": "2588d152d7723ec2f689823d642040ac9ce514e7857a08c74c654e6e63b09498",
    "size": 373371
+  },
+  {
+   "path": "SSO2015-Launcher.exe",
+   "sha256": "2ed8498b7807430eac131d95a167c364c3f2bb6c4bb3849293cdcf48fa6c7e06",
+   "size": 14024192
   }
  ]
 }
