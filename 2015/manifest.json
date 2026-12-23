@@ -1,15 +1,15 @@
 {
- "news": "Listen für Gegenstände, Quests und Pferde kommen jetzt auch per Update.",
+ "news": "Neu: Seite \"Anpassen\" mit 3D-Vorschau für Spieler und Pferd. Der Launcher heißt jetzt SSO.exe.",
  "files": [
   {
-   "path": "SSO2015-Launcher.exe",
-   "sha256": "0ea8f584ea4ff26791835f35e86ea1dee442e1219ffdc6b681f07175bd7c275e",
-   "size": 13808640
+   "path": "SSO.exe",
+   "sha256": "35a2fb1cb365129ff950bdbe35b111d5edff0990d3e5e87a9800a28638fd3839",
+   "size": 14030336
   },
   {
    "path": "README.md",
-   "sha256": "744e6874a38c8eeda79e13de6af751f90d96f1c1e1be1134d2508d393224e413",
-   "size": 28991
+   "sha256": "d8615a0ac3a43e807a10cf1e7d007d3c562c2e997f5e7e3586d45328ed4b27cc",
+   "size": 28965
   },
   {
    "path": "THIRD_PARTY.md",
@@ -43,8 +43,8 @@
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "a9f8fe81742a095b3fdaf725fc6becb236ec8c3b088dba500aa76bdd0512cc08",
-   "size": 101942
+   "sha256": "a41f67bcc798ef5a8396c1a65dd68d8fb31e15456dfb56eb6544fe162a6ba597",
+   "size": 106196
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -105,6 +105,11 @@
    "path": "versions/2015/collectables_2015.json",
    "sha256": "06030db077f7a58cb91f52fde22f440fc1ca70d13656b7fe56dd65fd77f827be",
    "size": 3223
+  },
+  {
+   "path": "versions/2015/garderobe_2015.json",
+   "sha256": "2588d152d7723ec2f689823d642040ac9ce514e7857a08c74c654e6e63b09498",
+   "size": 373371
   }
  ]
 }
