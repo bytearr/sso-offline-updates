@@ -1,15 +1,15 @@
 {
- "news": "2014: Pferde-Outfit live ändern im F8-Menü, Pferdeteile sitzen beim Login richtig, angezogene Teile werden im richtigen Slot gespeichert.",
+ "news": "Neu: 2016 lässt sich auswählen (unten rechts), mit Shire Horse und Isländer, F8-Menü, Fliegen und Live-Outfit. Die 2016er Spieldateien muss man selbst nach versions\\2016 legen. 2015: Pferdeteile sitzen beim Login richtig, Zügel verschwinden beim Fellwechsel nicht mehr.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "8a8d865932b157d0df32d620b5422b0f4e3339c08f4cc7730db09dbe05dbfcf6",
-   "size": 14120448
+   "sha256": "47abe817ce9ca8cd4440c580c69a3820df0480b50a614294d9882f103a49f2df",
+   "size": 14120960
   },
   {
    "path": "README.md",
-   "sha256": "284ea37bdaeec79a6638e09ac55de64d5f82d97f3e36f186866c32727d0f4855",
-   "size": 29415
+   "sha256": "115e75acc72622c8853920e5f98d5dfe41a3d8fc109d955e98f0d1b54a374625",
+   "size": 29450
   },
   {
    "path": "THIRD_PARTY.md",
@@ -38,13 +38,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "96e1551ab1155a77ab20fbed7508757715059549d9efac605a75eb19a64fabff",
-   "size": 789504
+   "sha256": "100e88e109b1fd3db2d49bb4cb8693c901ea2b1687ee204996c58207897f3b79",
+   "size": 800256
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "2074a805f137a378cba872eac62d7d97639121d3cc110de05dd6d50e7574e240",
-   "size": 107179
+   "sha256": "97b4d2acf4ef9eeb7675ba5f0f17d4d723240c8a63fb6a871fac836b0ae8727e",
+   "size": 107573
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -68,8 +68,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "7c6869f288bdc2910cf571820bb1a7984dc676ea541b5dda8d741335f7e6c939",
-   "size": 12715
+   "sha256": "fc3d63d10bb642b14f3ab3a09dc6c44640d5fc5ec08eb88284cb8e4ebe9159a7",
+   "size": 13308
   },
   {
    "path": "versions/2015/objets_2015.json",
@@ -108,8 +108,8 @@
   },
   {
    "path": "versions/2015/garderobe_2015.json",
-   "sha256": "2588d152d7723ec2f689823d642040ac9ce514e7857a08c74c654e6e63b09498",
-   "size": 373371
+   "sha256": "383ca97a221d4963225e21e1fc61fe1c5655b0c534228430720eaad9e01880ec",
+   "size": 373349
   },
   {
    "path": "versions/2015/garderobe_2014.json",
@@ -117,9 +117,49 @@
    "size": 263074
   },
   {
+   "path": "versions/2015/garderobe_2016.json",
+   "sha256": "d87151b39e5a4925ce757ccf3b9691530922bb2e12518420bf746aae898ad814",
+   "size": 455553
+  },
+  {
+   "path": "versions/2015/objets_2016.json",
+   "sha256": "a937461e3aa80aed8932aa34c0b7a46f0774b0b45db1767aa48b736b52ae37fb",
+   "size": 166425
+  },
+  {
+   "path": "versions/2015/prix_2016.json",
+   "sha256": "a8e8a094d3d1919bf4c8b54691f9f9c4efae9f25cd25d347195aacb00e5218e4",
+   "size": 506848
+  },
+  {
+   "path": "versions/2015/quetes_2016.json",
+   "sha256": "7f05d0071ec14d8fcee907e4a0b3852e0ceb272c62b275385d59c47c1b1049c1",
+   "size": 603252
+  },
+  {
+   "path": "versions/2015/chevaux_vente_2016.json",
+   "sha256": "7dd3899c7078c3285f6d79bf70e3765020000c0a6c9173ffc471eb0ff79e4ab2",
+   "size": 21675
+  },
+  {
+   "path": "versions/2015/locations_2016.json",
+   "sha256": "909d8658e3f6ce80bfef46c97c09983940f48a5bc129e1393b671d0cd7231917",
+   "size": 6346
+  },
+  {
+   "path": "versions/2015/achievements_2016.json",
+   "sha256": "7ad963955bc89e5e5f04356e11681bfd7418b747e214a586961089cdbce59793",
+   "size": 208
+  },
+  {
+   "path": "versions/2015/competitions_2016.json",
+   "sha256": "e8b00ac3c9b134d62d3cbc7053122fbcddd767b7a648cc86d62f2e2867d87d25",
+   "size": 4215
+  },
+  {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "8a8d865932b157d0df32d620b5422b0f4e3339c08f4cc7730db09dbe05dbfcf6",
-   "size": 14120448
+   "sha256": "47abe817ce9ca8cd4440c580c69a3820df0480b50a614294d9882f103a49f2df",
+   "size": 14120960
   }
  ]
 }

@@ -53,13 +53,27 @@ HORSE_SPAWN = (-158.5, 26.035, -391.2)
 # the client parents a stable horse to its box object, so its position is relative to the box
 STALL_LOCAL_POS = (0.0, 0.0, 0.0)
 ROT = (0, 0, 0, 32767)
+
+
+def game_stamp() -> int:
+    """Link time of the client exe, to tell the game versions apart."""
+    try:
+        with (GAME / "PXStudioRuntimeMMO.exe").open("rb") as fh:
+            head = fh.read(4096)
+        return struct.unpack_from("<I", head, struct.unpack_from("<I", head, 0x3C)[0] + 8)[0]
+    except (OSError, struct.error):
+        return 0
+
+
+IS_2016 = game_stamp() == 0x56C5BB68
+LISTS = "2016" if IS_2016 else "2015"  # game data lists; 2014 only has things 2015 has too
 # Item definitions extracted from the game's Data/Manager.pxo: item id -> object name.
-OBJECT_NAMES_PATH = ROOT / "objets_2015.json"
-PRICES_PATH = ROOT / "prix_2015.json"
-QUESTS_PATH = ROOT / "quetes_2015.json"
-SALE_HORSES_PATH = ROOT / "chevaux_vente_2015.json"
-LOCATIONS_PATH = ROOT / "locations_2015.json"
-ACHIEVEMENTS_PATH = ROOT / "achievements_2015.json"
+OBJECT_NAMES_PATH = ROOT / f"objets_{LISTS}.json"
+PRICES_PATH = ROOT / f"prix_{LISTS}.json"
+QUESTS_PATH = ROOT / f"quetes_{LISTS}.json"
+SALE_HORSES_PATH = ROOT / f"chevaux_vente_{LISTS}.json"
+LOCATIONS_PATH = ROOT / f"locations_{LISTS}.json"
+ACHIEVEMENTS_PATH = ROOT / f"achievements_{LISTS}.json"
 OBJECT_NAMES: dict[int, str] = {}
 OBJECT_NAMES_SET: set[str] = set()
 PRICES: dict[int, dict] = {}
@@ -91,19 +105,9 @@ RIDER_DEFAULT = ["Head_6", "Hair_4", "Eyes_1", "BlueStableJacket", "BlueJeans", 
 # 6 leg wraps, 7-10 saddle bags, 11 mane, 12 coat.
 
 
-def game_stamp() -> int:
-    """Link time of the client exe, to tell the game versions apart."""
-    try:
-        with (GAME / "PXStudioRuntimeMMO.exe").open("rb") as fh:
-            head = fh.read(4096)
-        return struct.unpack_from("<I", head, struct.unpack_from("<I", head, 0x3C)[0] + 8)[0]
-    except (OSError, struct.error):
-        return 0
-
-
-# The save keeps the 2015 numbering above. The 2014.10.17 client numbers the same slots
-# differently: position in its list -> slot in the save.
-HORSE_WIRE = [12, 11, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10] if game_stamp() == 0x5440CB59 else list(range(13))
+# The client wants the horse's items at login in another order (position in that list -> slot above),
+# in every version so far. Equip messages use the numbers above.
+HORSE_WIRE = [12, 11, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10]
 HORSE_DEFAULT_EQUIPMENT = ["", "", "", "", "", "", "", "", "", "", "", "HorseHair_1", "HorseBody_1"]
 HORSE_SHOP_DEFAULT = ["HorseReins", "HorseSaddle", "HorseBlanket", "HorseShoes", "", "", "", "", "", "", "", "HorseHair_3", "HorseBody_3"]
 XP_TABLE = [
@@ -270,6 +274,7 @@ def load_item_data() -> None:
             ACHIEVEMENTS[int(k)] = str(v)
         except (TypeError, ValueError):
             continue
+    COMPETITION_IDS.update(int(k) for k in _load_json_dict(ROOT / f"competitions_{LISTS}.json"))
     log(
         f"item data: {len(OBJECT_NAMES)} objects, {len(PRICES)} prices, {len(QUESTS)} quests, "
         f"{len(SALE_HORSES)} horse sales, {len(LOCATIONS)} locations, {len(ACHIEVEMENTS)} achievements"
@@ -693,14 +698,14 @@ def parse_move(body: bytes) -> tuple[list[float] | None, list[float] | None]:
 
     29-byte form (43 08 ..): mounted, one xyz triple at offset 3 (rider + horse).
     49-byte form (43 ..): dismounted, rider xyz at offset 2 and the parked horse
-    xyz at offset 23.
+    xyz at offset 23. 2016.02.18 sends 2 more bytes at the end of both.
     """
     if not body or body[0] != 0x43:
         return None, None
-    if len(body) == 29:
+    if len(body) in (29, 31):
         pos = _sane_position(struct.unpack_from("<fff", body, 3))
         return pos, pos
-    if len(body) == 49:
+    if len(body) in (49, 51):
         rider = _sane_position(struct.unpack_from("<fff", body, 2))
         horse = _sane_position(struct.unpack_from("<fff", body, 23))
         return rider, horse or rider
@@ -1027,6 +1032,8 @@ def build_player_create(save: dict) -> bytes:
     xp_start, xp_next = xp_bounds(level)
     for v in (xp, level, 0, 0, 0, 0, 0, xp_start, xp_next):
         w.u32(v)
+    if IS_2016:
+        w.string("")  # only in 2016.02.18 (reader 0x5F6190); the client keeps it next to the last access byte
     w.u32(USER_ID)
     hour, minute, second = game_hour(save)
     for v in (
@@ -1869,7 +1876,7 @@ def handle_shop(addr, client, body: bytes) -> None:
             # wire for a horse equip: op, item, kind, variant, qty, ?, 1 (horse flag),
             # horse number, slot index (0 reins, 1 saddle, 2 blanket, 3 shoes, 4 tail deco,
             # 5 head deco, 6 leg wraps, 7-10 saddle bags, 11 mane, 12 coat)
-            slot = HORSE_WIRE[vals[8]] if len(vals) >= 9 and 0 <= vals[8] <= 12 else None
+            slot = vals[8] if len(vals) >= 9 and 0 <= vals[8] <= 12 else None
             if slot is None:
                 slot = horse_slot(name) if name else None
             old = horse["equipment_ids"].pop(str(slot), None) if slot is not None else None
