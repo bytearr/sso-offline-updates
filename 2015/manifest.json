@@ -1,15 +1,15 @@
 {
- "news": "Neu: Alte Spielstände (joueur.json) lassen sich importieren, dazu die Seite \"Anpassen\" mit 3D-Vorschau.",
+ "news": "Neu: Grafik, Sound und Fenstergröße lassen sich vor dem Start im Launcher einstellen.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "df96732a7ca1bd202f4d6dc1f2c7a6df0cba61a75db1d7e2ae7ef62d3160d947",
-   "size": 14043648
+   "sha256": "d071b8b3645852408623c3227df2b4bb977352317666400428906c8ed135d9d2",
+   "size": 14106112
   },
   {
    "path": "README.md",
-   "sha256": "d8615a0ac3a43e807a10cf1e7d007d3c562c2e997f5e7e3586d45328ed4b27cc",
-   "size": 28965
+   "sha256": "9d85e0d7cb257ffdc84e7c5c32cb2f53ec1312ce2198c9acf7b37370cc7a28c5",
+   "size": 29133
   },
   {
    "path": "THIRD_PARTY.md",
@@ -53,8 +53,8 @@
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
-   "sha256": "50110d4c47ec7eb07fb2f45e962e829d2eb82a71f8ebe1cb05cccfa5c8b65a2b",
-   "size": 8850
+   "sha256": "6d4aa5fdd93e31baf5e70a2618c61b75f4bb46c92e8c14a671ec39df13f0b380",
+   "size": 9847
   },
   {
    "path": "versions/2015/console_2014.py",
@@ -68,8 +68,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "68aa2868d970d3e9eb0be5c39283f35cb81f17a96fc6bb0fc17f324f71c7a43f",
-   "size": 11469
+   "sha256": "a16add9f4c1e888f3faa5a8681ca7613136af8c53d8354d69655e4ebc013263c",
+   "size": 12127
   },
   {
    "path": "versions/2015/objets_2015.json",
@@ -113,8 +113,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "df96732a7ca1bd202f4d6dc1f2c7a6df0cba61a75db1d7e2ae7ef62d3160d947",
-   "size": 14043648
+   "sha256": "d071b8b3645852408623c3227df2b4bb977352317666400428906c8ed135d9d2",
+   "size": 14106112
   }
  ]
 }
