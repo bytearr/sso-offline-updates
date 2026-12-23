@@ -1,5 +1,5 @@
 {
- "news": "Der Launcher kann sich jetzt selbst aktualisieren.",
+ "news": "Listen für Gegenstände, Quests und Pferde kommen jetzt auch per Update.",
  "files": [
   {
    "path": "SSO2015-Launcher.exe",
@@ -70,6 +70,41 @@
    "path": "versions/2015/trace_2014.js",
    "sha256": "68aa2868d970d3e9eb0be5c39283f35cb81f17a96fc6bb0fc17f324f71c7a43f",
    "size": 11469
+  },
+  {
+   "path": "versions/2015/objets_2015.json",
+   "sha256": "335dbcac6716416a64d47bebc7aa54ed3a5df1d85070e7724856ccaf6491e55e",
+   "size": 138604
+  },
+  {
+   "path": "versions/2015/prix_2015.json",
+   "sha256": "190ce8637871b94e7aa1d4505c31ae535dafe0b7e0f6026351e4264f6173b372",
+   "size": 423218
+  },
+  {
+   "path": "versions/2015/quetes_2015.json",
+   "sha256": "77197a6e05932b0b346919d59b4a6ec64cd50ed083b1a59f7693122bc7b2ae4a",
+   "size": 496375
+  },
+  {
+   "path": "versions/2015/chevaux_vente_2015.json",
+   "sha256": "e9245817df5fe6191458bf95bbe6eff44c5d66fa5bbdd4e4316cb90fea712b3e",
+   "size": 18704
+  },
+  {
+   "path": "versions/2015/locations_2015.json",
+   "sha256": "8b23e6cf464403d4088b35c50d5ce8786b3a5f1e8db38871ddd0439b6eb93769",
+   "size": 5404
+  },
+  {
+   "path": "versions/2015/achievements_2015.json",
+   "sha256": "2dc63426c624470faee14aea37fa8fe93dc31646715a8ebf13193abd9bddf14d",
+   "size": 208
+  },
+  {
+   "path": "versions/2015/collectables_2015.json",
+   "sha256": "06030db077f7a58cb91f52fde22f440fc1ca70d13656b7fe56dd65fd77f827be",
+   "size": 3223
   }
  ]
 }

@@ -1,0 +1,143 @@
+{
+ "CliffsideCounty": {
+  "source": "Collectables_Silverglade.pxo",
+  "star_objects": [
+   "CliffsideCounty_01",
+   "CliffsideCounty_02",
+   "CliffsideCounty_03",
+   "CliffsideCounty_04",
+   "CliffsideCounty_05",
+   "CliffsideCounty_06"
+  ],
+  "count": 6
+ },
+ "EverwindFields": {
+  "source": "Collectables_Silverglade.pxo",
+  "star_objects": [
+   "EverwindFields_01",
+   "EverwindFields_02",
+   "EverwindFields_03",
+   "EverwindFields_04",
+   "EverwindFields_05"
+  ],
+  "count": 5
+ },
+ "FieldsOfGold": {
+  "source": "Collectables_Silverglade.pxo",
+  "star_objects": [
+   "FieldsOfGold_01",
+   "FieldsOfGold_02",
+   "FieldsOfGold_03",
+   "FieldsOfGold_04"
+  ],
+  "count": 4
+ },
+ "Firgrove": {
+  "source": "Collectables_Silverglade.pxo",
+  "star_objects": [
+   "Firgrove_01",
+   "Firgrove_02",
+   "Firgrove_03",
+   "Firgrove_04",
+   "Firgrove_05",
+   "Firgrove_06",
+   "Firgrove_07"
+  ],
+  "count": 7
+ },
+ "GoldenhillsValley": {
+  "source": "Collectables_Goldenhills.pxo",
+  "star_objects": [
+   "GoldenhillsValley_01",
+   "GoldenhillsValley_02",
+   "GoldenhillsValley_03",
+   "GoldenhillsValley_04",
+   "GoldenhillsValley_05",
+   "GoldenhillsValley_06",
+   "GoldenhillsValley_07",
+   "GoldenhillsValley_08",
+   "GoldenhillsValley_09",
+   "GoldenhillsValley_10"
+  ],
+  "count": 10
+ },
+ "LocationJorvikStablesVillage": {
+  "source": "Collectables_SouthJorvik.pxo",
+  "star_objects": [
+   "LocationJorvikStablesVillage_01",
+   "LocationJorvikStablesVillage_02",
+   "LocationJorvikStablesVillage_03",
+   "LocationJorvikStablesVillage_04",
+   "LocationJorvikStablesVillage_05"
+  ],
+  "count": 5
+ },
+ "Moorland": {
+  "source": "Collectables_Silverglade.pxo",
+  "star_objects": [
+   "Moorland_01",
+   "Moorland_02",
+   "Moorland_03",
+   "Moorland_04",
+   "Moorland_05",
+   "Moorland_06",
+   "Moorland_07",
+   "Moorland_08",
+   "Moorland_09"
+  ],
+  "count": 9
+ },
+ "NilmersHighland": {
+  "source": "Collectables_Silverglade.pxo",
+  "star_objects": [
+   "NilmersHighland_01",
+   "NilmersHighland_02",
+   "NilmersHighland_03",
+   "NilmersHighland_04"
+  ],
+  "count": 4
+ },
+ "SilvergladeWineyard": {
+  "source": "Collectables_Silverglade.pxo",
+  "star_objects": [
+   "SilvergladeWineyard_01",
+   "SilvergladeWineyard_02",
+   "SilvergladeWineyard_03",
+   "SilvergladeWineyard_04",
+   "SilvergladeWineyard_05"
+  ],
+  "count": 5
+ },
+ "Valedale": {
+  "source": "Collectables_Silverglade.pxo",
+  "star_objects": [
+   "Valedale_01",
+   "Valedale_02",
+   "Valedale_03",
+   "Valedale_04",
+   "Valedale_05",
+   "Valedale_06",
+   "Valedale_07",
+   "Valedale_08",
+   "Valedale_09",
+   "Valedale_10"
+  ],
+  "count": 10
+ },
+ "ValleyOfTheHiddenDinosaur": {
+  "source": "Collectables_ValleyOfTheHiddenDinosaur.pxo",
+  "star_objects": [
+   "ValleyOfTheHiddenDinosaur_01",
+   "ValleyOfTheHiddenDinosaur_02",
+   "ValleyOfTheHiddenDinosaur_03",
+   "ValleyOfTheHiddenDinosaur_04",
+   "ValleyOfTheHiddenDinosaur_05",
+   "ValleyOfTheHiddenDinosaur_06",
+   "ValleyOfTheHiddenDinosaur_07",
+   "ValleyOfTheHiddenDinosaur_08",
+   "ValleyOfTheHiddenDinosaur_09",
+   "ValleyOfTheHiddenDinosaur_10"
+  ],
+  "count": 10
+ }
+}
