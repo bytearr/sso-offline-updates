@@ -1,5 +1,5 @@
 {
- "news": "Neu: 2014 lässt sich neben 2015 auswählen (unten rechts), jede Version mit eigenen Spielständen. Die 2014er Spieldateien sind nur in der neuen Zip.",
+ "news": "2014: Pferde-Outfit live ändern im F8-Menü, Pferdeteile sitzen beim Login richtig, angezogene Teile werden im richtigen Slot gespeichert.",
  "files": [
   {
    "path": "SSO.exe",
@@ -38,13 +38,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "b25212f2c73156c6b5eccabbe461418cc6d04e72e4aeb95422e5d9b2f0bb919a",
-   "size": 788992
+   "sha256": "96e1551ab1155a77ab20fbed7508757715059549d9efac605a75eb19a64fabff",
+   "size": 789504
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "e8a453c7aca33457071cc1255ab1dd2ce880b57fccd72edfc679b026cf2ccef4",
-   "size": 107166
+   "sha256": "2074a805f137a378cba872eac62d7d97639121d3cc110de05dd6d50e7574e240",
+   "size": 107179
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
