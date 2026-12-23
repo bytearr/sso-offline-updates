@@ -1,10 +1,10 @@
 {
- "news": "Neu: Seite \"Anpassen\" mit 3D-Vorschau für Spieler und Pferd. Der Launcher heißt jetzt SSO.exe.",
+ "news": "Neu: Alte Spielstände (joueur.json) lassen sich importieren, dazu die Seite \"Anpassen\" mit 3D-Vorschau.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "2ed8498b7807430eac131d95a167c364c3f2bb6c4bb3849293cdcf48fa6c7e06",
-   "size": 14024192
+   "sha256": "df96732a7ca1bd202f4d6dc1f2c7a6df0cba61a75db1d7e2ae7ef62d3160d947",
+   "size": 14043648
   },
   {
    "path": "README.md",
@@ -113,8 +113,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "2ed8498b7807430eac131d95a167c364c3f2bb6c4bb3849293cdcf48fa6c7e06",
-   "size": 14024192
+   "sha256": "df96732a7ca1bd202f4d6dc1f2c7a6df0cba61a75db1d7e2ae7ef62d3160d947",
+   "size": 14043648
   }
  ]
 }
