@@ -1,0 +1,97 @@
+"""Interactive console to edit the local 2015 SSO player via the running server (port 28080)."""
+from __future__ import annotations
+
+import json
+import sys
+import urllib.request
+
+URL = "http://127.0.0.1:28080/api/player"
+HELP = """Commands:
+  show                        show current player data
+  name <First> [Last]         change the character name
+  coins <N>                   set Star Coins to N
+  coins +N / coins -N         add / remove N Star Coins
+  shillings <N|+N|-N>         set / add / remove Shillings
+  quit                        exit
+Changes are written to joueur.json immediately and appear in-game after restarting the game."""
+
+
+def call(method: str = "GET", payload: dict | None = None) -> dict:
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(
+        URL, data=data, method=method, headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(req, timeout=3) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def show(player: dict) -> None:
+    print(f"  Name:       {player['first_name']} {player['last_name']}".rstrip())
+    print(f"  Star Coins: {player['star_coins']}")
+    print(f"  Shillings:  {player['shillings']}")
+    print(f"  Level:      {player['level']} (XP {player['xp']})")
+
+
+def main() -> int:
+    try:
+        res = call()
+    except Exception as exc:
+        print(f"Cannot reach the local SSO server at {URL}: {exc}")
+        print("Start the server/game first (start.bat).")
+        return 1
+    print("Local SSO player console")
+    show(res["player"])
+    print("Type 'help' for commands.")
+    while True:
+        try:
+            line = input("sso> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if not line:
+            continue
+        parts = line.split()
+        cmd = parts[0].lower()
+        try:
+            if cmd in ("quit", "exit", "q"):
+                return 0
+            if cmd in ("help", "h", "?"):
+                print(HELP)
+                continue
+            if cmd in ("show", "status"):
+                res = call()
+            elif cmd == "name":
+                if len(parts) < 2:
+                    print("usage: name <First> [Last]")
+                    continue
+                res = call("POST", {"name": " ".join(parts[1:])})
+            elif cmd in ("coins", "coin"):
+                if len(parts) != 2:
+                    print("usage: coins <N> | coins +N | coins -N")
+                    continue
+                arg = parts[1]
+                if arg[0] in "+-":
+                    res = call("POST", {"star_coins_delta": int(arg)})
+                else:
+                    res = call("POST", {"star_coins": int(arg)})
+            elif cmd in ("shillings", "shilling"):
+                if len(parts) != 2:
+                    print("usage: shillings <N> | shillings +N | shillings -N")
+                    continue
+                arg = parts[1]
+                if arg[0] in "+-":
+                    res = call("POST", {"shillings_delta": int(arg)})
+                else:
+                    res = call("POST", {"shillings": int(arg)})
+            else:
+                print("Unknown command. Type 'help' for commands.")
+                continue
+        except Exception as exc:
+            print(f"Error: {exc}")
+            continue
+        show(res["player"])
+        print("  Saved. Restart the game to see it in-game.")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,75 @@
+{
+ "news": "Der Launcher kann sich jetzt selbst aktualisieren.",
+ "files": [
+  {
+   "path": "SSO2015-Launcher.exe",
+   "sha256": "0ea8f584ea4ff26791835f35e86ea1dee442e1219ffdc6b681f07175bd7c275e",
+   "size": 13808640
+  },
+  {
+   "path": "README.md",
+   "sha256": "744e6874a38c8eeda79e13de6af751f90d96f1c1e1be1134d2508d393224e413",
+   "size": 28991
+  },
+  {
+   "path": "THIRD_PARTY.md",
+   "sha256": "f3f915f2107628e443189f2e3ce2652f3ec32b7ee0822d6efb781f01d54dd445",
+   "size": 3544
+  },
+  {
+   "path": "requirements.txt",
+   "sha256": "b89f9cead85e3473e7336186e2841709639b0f2ac77f45546e18300a8f98c459",
+   "size": 152
+  },
+  {
+   "path": "setup.bat",
+   "sha256": "a1335f880d30015f2b3c1b7f2dbcb6e36a09b682de14c19638cc22d6e4d5099f",
+   "size": 5398
+  },
+  {
+   "path": "start.bat",
+   "sha256": "7d1b76fd34962b984f3f0cd7ea437e64fc041d3ed0c1918dba7721e5a284e3b8",
+   "size": 1365
+  },
+  {
+   "path": "console.bat",
+   "sha256": "937b9170f53a9568cb7ba97617f5455a7548e2f3ab9bdb933c695f06f004b5a0",
+   "size": 158
+  },
+  {
+   "path": "tools/overlay/sso_overlay.dll",
+   "sha256": "8fe1ddc3a99213a63a73b59f9ee433fbac7e33d53d9578eb65caeb4d9866f6fa",
+   "size": 785408
+  },
+  {
+   "path": "versions/2015/serveur_sso_2014.py",
+   "sha256": "a9f8fe81742a095b3fdaf725fc6becb236ec8c3b088dba500aa76bdd0512cc08",
+   "size": 101942
+  },
+  {
+   "path": "versions/2015/sso_proto_2014.py",
+   "sha256": "8f71ddea6d7fbf2d2744692c314a180b83938624c9517781b5aa796207512a41",
+   "size": 7079
+  },
+  {
+   "path": "versions/2015/lancer_jeu_2014.py",
+   "sha256": "50110d4c47ec7eb07fb2f45e962e829d2eb82a71f8ebe1cb05cccfa5c8b65a2b",
+   "size": 8850
+  },
+  {
+   "path": "versions/2015/console_2014.py",
+   "sha256": "6f037fdf5d5e26bd9df3b13307f93e0f9eaa3981a5fca45c6afc49ae7183ec2e",
+   "size": 3526
+  },
+  {
+   "path": "versions/2015/menu_2014.py",
+   "sha256": "f06b960f8d26fc4db84ce3d4992f58f6a6738461e9ca51c7567da884a3cba340",
+   "size": 6782
+  },
+  {
+   "path": "versions/2015/trace_2014.js",
+   "sha256": "68aa2868d970d3e9eb0be5c39283f35cb81f17a96fc6bb0fc17f324f71c7a43f",
+   "size": 11469
+  }
+ ]
+}

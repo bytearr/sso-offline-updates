@@ -1,0 +1,135 @@
+@echo off
+setlocal EnableExtensions
+cd /d "%~dp0"
+title SSO 2015 Offline - Setup
+
+echo ============================================================
+echo   Star Stable 2015 Offline - Setup
+echo ============================================================
+echo.
+
+set "GAME=%~dp0versions\2015"
+if not exist "%GAME%\PXStudioRuntimeMMO.exe" goto :nogame
+
+rem Frida only ships prebuilt wheels for standard 64-bit x86 CPython on Windows
+rem (win-amd64). ARM64 builds, 32-bit builds and free-threaded builds (3.13t/3.14t)
+rem would try to compile Frida from source and fail. This check requires:
+rem   CPython >= 3.10, platform tag "win-amd64", GIL enabled.
+set "COMPAT=import sys, sysconfig; sys.exit(0 if sys.version_info >= (3, 10) and sysconfig.get_platform() == 'win-amd64' and not sysconfig.get_config_var('Py_GIL_DISABLED') else 1)"
+
+rem ---------- 1) find (or fetch) a suitable Python ----------
+set "SYS_PY="
+
+rem a) Python previously downloaded by this script into .py312
+if exist "%~dp0.py312\python.exe" (
+    "%~dp0.py312\python.exe" -c "%COMPAT%" >nul 2>&1
+    if not errorlevel 1 set SYS_PY="%~dp0.py312\python.exe"
+)
+if defined SYS_PY goto :havepy
+
+rem b) py launcher / python on PATH
+py -3 -c "%COMPAT%" >nul 2>&1
+if not errorlevel 1 set "SYS_PY=py -3"
+if defined SYS_PY goto :havepy
+python -c "%COMPAT%" >nul 2>&1
+if not errorlevel 1 set "SYS_PY=python"
+if defined SYS_PY goto :havepy
+
+goto :getpython
+
+:getpython
+echo [1/3] No suitable Python found.
+echo       Needed: standard 64-bit CPython 3.10+ for Windows x64 (frida has prebuilt
+echo       packages only for that; ARM64 or free-threaded Pythons cannot install it).
+py -3 -c "import sys, sysconfig; print('      found py -3 :', sys.version.split()[0], sysconfig.get_platform())" 2>nul
+python -c "import sys, sysconfig; print('      found python:', sys.version.split()[0], sysconfig.get_platform())" 2>nul
+echo.
+echo       Downloading official Python 3.12.10 package (64-bit, about 15 MB) from nuget.org ...
+set "PYZIP=%TEMP%\python.3.12.10.nupkg"
+curl.exe -L -f -s -S -o "%PYZIP%" "https://www.nuget.org/api/v2/package/python/3.12.10"
+if errorlevel 1 goto :pyinstallfail
+where tar.exe >nul 2>&1
+if errorlevel 1 goto :pyinstallfail
+echo       Unpacking it into "%~dp0.py312" (portable, no installer, no admin rights) ...
+if exist "%~dp0.py312" rmdir /s /q "%~dp0.py312"
+mkdir "%~dp0.py312"
+if errorlevel 1 goto :pyinstallfail
+tar.exe -xf "%PYZIP%" -C "%~dp0.py312" --strip-components=1
+if not exist "%~dp0.py312\python.exe" goto :pyinstallfail
+"%~dp0.py312\python.exe" -c "%COMPAT%" >nul 2>&1
+if errorlevel 1 goto :pyinstallfail
+set SYS_PY="%~dp0.py312\python.exe"
+
+:havepy
+echo [1/3] Using Python: %SYS_PY%
+%SYS_PY% --version
+%SYS_PY% -c "import sysconfig; print('      platform:', sysconfig.get_platform())"
+
+rem ---------- 2) create the local virtual environment ----------
+echo.
+echo [2/3] Preparing the local Python environment (.venv) ...
+set "VENV_PY=%~dp0.venv\Scripts\python.exe"
+if exist "%VENV_PY%" (
+    "%VENV_PY%" -c "%COMPAT%" >nul 2>&1
+    if errorlevel 1 (
+        echo       Existing .venv uses an unsuitable Python - recreating it ...
+        rmdir /s /q "%~dp0.venv"
+    )
+)
+if not exist "%VENV_PY%" (
+    %SYS_PY% -m venv "%~dp0.venv"
+    if errorlevel 1 goto :venvfail
+)
+if not exist "%VENV_PY%" goto :venvfail
+
+rem ---------- 3) install dependencies ----------
+echo.
+echo [3/3] Installing dependencies (frida) ...
+"%VENV_PY%" -m pip install --disable-pip-version-check --quiet --upgrade pip
+"%VENV_PY%" -m pip install --disable-pip-version-check --only-binary=:all: -r "%~dp0requirements.txt"
+if errorlevel 1 goto :pipfail
+"%VENV_PY%" -c "import frida, sysconfig; print('      frida', frida.__version__, 'OK on', sysconfig.get_platform())"
+if errorlevel 1 goto :pipfail
+
+echo.
+echo ============================================================
+echo   Setup complete. Start the game with start.bat
+echo ============================================================
+pause
+exit /b 0
+
+:nogame
+echo [ERROR] Game files not found:
+echo         "%GAME%\PXStudioRuntimeMMO.exe"
+echo         Extract the complete zip and keep the folder structure intact.
+pause
+exit /b 1
+
+:pyinstallfail
+echo.
+echo [ERROR] Could not download/unpack the 64-bit Python 3.12 automatically
+echo         (needs internet access to www.nuget.org and the Windows tar.exe).
+echo         You can also install it manually:
+echo         1. Download "Windows installer (64-bit)" from
+echo            https://www.python.org/downloads/windows/   (3.10 - 3.13 standard x64 build)
+echo         2. During installation tick "Add python.exe to PATH"
+echo         3. Run setup.bat again
+pause
+exit /b 1
+
+:venvfail
+echo [ERROR] Could not create the virtual environment in "%~dp0.venv".
+echo         Make sure the folder is writable (extract the zip to a normal folder,
+echo         not inside the zip or a read-only location).
+pause
+exit /b 1
+
+:pipfail
+echo [ERROR] Could not install the Python packages.
+echo         - Check your internet connection (the wheel is about 60 MB) and retry setup.bat.
+echo         - If pip tried to compile frida from source: your Python is not a standard
+echo           Windows x64 build. Delete the ".venv" folder and run setup.bat again -
+echo           it will download a suitable Python 3.12 (64-bit) into ".py312".
+echo         - Manual alternative: py -m pip install --only-binary=:all: -r requirements.txt
+pause
+exit /b 1

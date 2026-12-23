@@ -1,0 +1,47 @@
+@echo off
+setlocal EnableExtensions
+cd /d "%~dp0"
+
+set "GAME=%~dp0versions\2015"
+if not exist "%GAME%\PXStudioRuntimeMMO.exe" goto :nogame
+
+rem --- pick the Python that has frida installed (venv from setup.bat first) ---
+set "PY=%~dp0.venv\Scripts\python.exe"
+if not exist "%PY%" set "PY=py"
+"%PY%" -c "import frida" >nul 2>&1
+if errorlevel 1 (
+    py -c "import frida" >nul 2>&1
+    if not errorlevel 1 set "PY=py"
+)
+"%PY%" -c "import frida" >nul 2>&1
+if errorlevel 1 goto :nodeps
+
+rem --- stop an old local server that still holds UDP 18974 ---
+for /f "tokens=4" %%A in ('netstat -ano -p UDP ^| findstr /R /C:":18974 "') do (
+    echo Beende alten Prozess auf UDP 18974 - PID %%A ...
+    taskkill /PID %%A /F >nul 2>&1
+)
+
+echo Starte lokalen SSO-Server...
+start "SSO Server" /D "%GAME%" cmd /k ""%PY%" serveur_sso_2014.py"
+ping -n 3 127.0.0.1 >nul
+echo Starte Spiel...
+"%PY%" "%GAME%\lancer_jeu_2014.py"
+echo.
+echo Spiel beendet. Das Server-Fenster "SSO Server" kann geschlossen werden.
+pause
+endlocal
+exit /b 0
+
+:nogame
+echo [ERROR] Game files not found:
+echo         "%GAME%\PXStudioRuntimeMMO.exe"
+echo         Extract the complete zip and keep the folder structure intact.
+pause
+exit /b 1
+
+:nodeps
+echo [ERROR] Python or the "frida" package is missing.
+echo         Run setup.bat once (creates .venv and installs frida), then start.bat again.
+pause
+exit /b 1

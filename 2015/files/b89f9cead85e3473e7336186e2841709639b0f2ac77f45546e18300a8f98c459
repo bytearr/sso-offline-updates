@@ -1,0 +1,3 @@
+# Python dependencies for Star Stable 2015 Offline
+# Everything else the server and launcher use is part of the Python standard library.
+frida>=17.17.0
