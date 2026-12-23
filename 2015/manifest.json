@@ -1,15 +1,15 @@
 {
- "news": "Neu: Grafik, Sound und Fenstergröße lassen sich vor dem Start im Launcher einstellen.",
+ "news": "--help",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "d071b8b3645852408623c3227df2b4bb977352317666400428906c8ed135d9d2",
-   "size": 14106112
+   "sha256": "8a8d865932b157d0df32d620b5422b0f4e3339c08f4cc7730db09dbe05dbfcf6",
+   "size": 14120448
   },
   {
    "path": "README.md",
-   "sha256": "9d85e0d7cb257ffdc84e7c5c32cb2f53ec1312ce2198c9acf7b37370cc7a28c5",
-   "size": 29133
+   "sha256": "284ea37bdaeec79a6638e09ac55de64d5f82d97f3e36f186866c32727d0f4855",
+   "size": 29415
   },
   {
    "path": "THIRD_PARTY.md",
@@ -38,13 +38,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "8fe1ddc3a99213a63a73b59f9ee433fbac7e33d53d9578eb65caeb4d9866f6fa",
-   "size": 785408
+   "sha256": "b25212f2c73156c6b5eccabbe461418cc6d04e72e4aeb95422e5d9b2f0bb919a",
+   "size": 788992
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "a41f67bcc798ef5a8396c1a65dd68d8fb31e15456dfb56eb6544fe162a6ba597",
-   "size": 106196
+   "sha256": "e8a453c7aca33457071cc1255ab1dd2ce880b57fccd72edfc679b026cf2ccef4",
+   "size": 107166
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -53,8 +53,8 @@
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
-   "sha256": "6d4aa5fdd93e31baf5e70a2618c61b75f4bb46c92e8c14a671ec39df13f0b380",
-   "size": 9847
+   "sha256": "b2242b56abcfd13032f21a3c78c81744463789e367de8ff97aae904a5ba0d203",
+   "size": 9989
   },
   {
    "path": "versions/2015/console_2014.py",
@@ -68,8 +68,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "a16add9f4c1e888f3faa5a8681ca7613136af8c53d8354d69655e4ebc013263c",
-   "size": 12127
+   "sha256": "7c6869f288bdc2910cf571820bb1a7984dc676ea541b5dda8d741335f7e6c939",
+   "size": 12715
   },
   {
    "path": "versions/2015/objets_2015.json",
@@ -112,9 +112,14 @@
    "size": 373371
   },
   {
+   "path": "versions/2015/garderobe_2014.json",
+   "sha256": "2437c3780884c8187aee1b7e1d967567ae15819b577965e5d14d92be1419892a",
+   "size": 263074
+  },
+  {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "d071b8b3645852408623c3227df2b4bb977352317666400428906c8ed135d9d2",
-   "size": 14106112
+   "sha256": "8a8d865932b157d0df32d620b5422b0f4e3339c08f4cc7730db09dbe05dbfcf6",
+   "size": 14120448
   }
  ]
 }

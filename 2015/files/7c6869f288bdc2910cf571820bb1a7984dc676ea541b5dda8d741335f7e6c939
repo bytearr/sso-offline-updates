@@ -3,6 +3,7 @@
 const UDP_HOST = '127.0.0.1';
 const UDP_PORT = 18974;
 const HTTP_PORT = 28080;
+const MASTER_VOLUME = null; // 0 to 1, filled in by lancer_jeu_2014.py
 const LOG_URL = 'http://127.0.0.1:28080/api/trace';
 
 function log(line) {
@@ -208,6 +209,12 @@ function gameBase() {
   return gameModule().base;
 }
 
+// The builds are told apart by the link time of the exe (2014.10.17 and 2015.07.22).
+function is2014() {
+  const base = gameBase();
+  return base.add(base.add(0x3c).readU32() + 8).readU32() === 0x5440cb59;
+}
+
 function readable(address) {
   if (address.isNull()) return false;
   try {
@@ -219,15 +226,15 @@ function readable(address) {
 }
 
 function objectManager() {
-  const getMgr = new NativeFunction(gameBase().add(0x8c20), 'pointer', []);
-  const mgr = getMgr();
+  const mgr = is2014() ? gameBase().add(0x2ca974).readPointer()
+    : new NativeFunction(gameBase().add(0x8c20), 'pointer', [])();
   return readable(mgr) ? mgr : ptr(0);
 }
 
 function findGlobal(path) {
   const mgr = objectManager();
   if (mgr.isNull()) return ptr(0);
-  const lookup = new NativeFunction(gameBase().add(0x1a4e20), 'pointer', ['pointer', 'pointer', 'int', 'pointer', 'int'], 'thiscall');
+  const lookup = new NativeFunction(gameBase().add(is2014() ? 0x25c90 : 0x1a4e20), 'pointer', ['pointer', 'pointer', 'int', 'pointer', 'int'], 'thiscall');
   const text = Memory.allocUtf8String(path);
   const obj = lookup(mgr, text, 0, ptr(0), 1);
   return looksLikeObject(obj) ? obj : ptr(0);
@@ -307,7 +314,13 @@ function runPending() {
   runningMenu = true;
   try {
     // PXScript interpreter: (context object, utf-8 script, local object)
-    const run = new NativeFunction(gameBase().add(0x216da0), 'int', ['pointer', 'pointer', 'int'], 'thiscall');
+    let run;
+    if (is2014()) {
+      const plain = new NativeFunction(gameBase().add(0x9ad30), 'int', ['pointer', 'int'], 'stdcall');
+      run = (context, script, local) => plain(script, local);
+    } else {
+      run = new NativeFunction(gameBase().add(0x216da0), 'int', ['pointer', 'pointer', 'int'], 'thiscall');
+    }
     while (pending.length) {
       const cmd = pending.shift();
       run(mgr, Memory.allocUtf8String(cmd), 0);
@@ -320,12 +333,28 @@ function runPending() {
   }
 }
 
+// The game only applies the master volume when its slider moves, never at the start.
+let volumeDone = MASTER_VOLUME === null;
+function applyVolume() {
+  if (volumeDone || is2014()) return; // address only known for 2015
+  try {
+    if (gameBase().add(0x3e2e30).readPointer().isNull()) return; // no sound device yet
+    volumeDone = true;
+    const set = new NativeFunction(gameBase().add(0x2d16e0), 'int', ['float'], 'stdcall');
+    log('master volume ' + MASTER_VOLUME + ' result=' + set(MASTER_VOLUME));
+  } catch (e) {
+    volumeDone = true;
+    log('master volume failed ' + e);
+  }
+}
+
 function hookMainThread(name) {
   let addr;
   try { addr = exportAddr('user32.dll', name); } catch (e) { return; }
   Interceptor.attach(addr, {
     onEnter() {
       keepDaylight();
+      applyVolume();
       runPending();
     }
   });
@@ -334,6 +363,7 @@ function hookMainThread(name) {
 // Chat bubbles: the client looks up a chat sender only among the *other* players, so the local rider
 // never gets a bubble. Return the local rider when the chat handler (0x5D8880) asks for our own id.
 function hookOwnChatBubble() {
+  if (is2014()) return; // addresses only known for 2015
   const base = Process.getModuleByName('PXStudioRuntimeMMO.exe').base;
   const at = (va) => base.add(va - 0x400000);
   const USER_ID = 1; // same as USER_ID in serveur_sso_2014.py
