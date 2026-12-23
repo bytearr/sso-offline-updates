@@ -209,11 +209,27 @@ function gameBase() {
   return gameModule().base;
 }
 
-// The builds are told apart by the link time of the exe (2014.10.17 and 2015.07.22).
-function is2014() {
+// The builds are told apart by the link time of the exe. The addresses below only fit their own build.
+function gameStamp() {
   const base = gameBase();
-  return base.add(base.add(0x3c).readU32() + 8).readU32() === 0x5440cb59;
+  return base.add(base.add(0x3c).readU32() + 8).readU32();
 }
+function is2014() { return gameStamp() === 0x5440cb59; } // 2014.10.17
+// Relative addresses in the unoptimized builds. chat = start and end of the chat handler.
+const BUILDS = {
+  0x55af8818: { manager: 0x8c20, find: 0x1a4e20, run: 0x216da0, volume: 0x2d16e0, sound: 0x3e2e30, // 2015.07.22
+    playerById: 0x1f1350, chat: [0x1d8880, 0x1d8b00], rider: 0x3e2bc4 },
+  0x56c5bb68: { manager: 0x6d80, find: 0x1c4320, run: 0x226140, volume: 0x2e1a40, sound: 0x3f9b60, // 2016.02.18
+    playerById: 0x1ffa90, chat: [0x1e6fa0, 0x1e7420], rider: 0x3f98fc },
+};
+// The optimized builds: root = global with the root object.
+const OPTIMIZED = {
+  0x5440cb59: { root: 0x2ca974, find: 0x25c90, run: 0x9ad30 }, // 2014.10.17
+  0x58a1cb78: { root: 0x377b60, find: 0x98d60, run: 0x935d0, // 2017.02.13
+    playerById: 0xbdd50, chat: [0xc70e0, 0xc73c0], rider: 0x37a688 },
+};
+function build() { return BUILDS[gameStamp()]; } // undefined for other versions
+function optimized() { return OPTIMIZED[gameStamp()]; }
 
 function readable(address) {
   if (address.isNull()) return false;
@@ -226,15 +242,16 @@ function readable(address) {
 }
 
 function objectManager() {
-  const mgr = is2014() ? gameBase().add(0x2ca974).readPointer()
-    : new NativeFunction(gameBase().add(0x8c20), 'pointer', [])();
+  if (!optimized() && !build()) return ptr(0);
+  const mgr = optimized() ? gameBase().add(optimized().root).readPointer()
+    : new NativeFunction(gameBase().add(build().manager), 'pointer', [])();
   return readable(mgr) ? mgr : ptr(0);
 }
 
 function findGlobal(path) {
   const mgr = objectManager();
   if (mgr.isNull()) return ptr(0);
-  const lookup = new NativeFunction(gameBase().add(is2014() ? 0x25c90 : 0x1a4e20), 'pointer', ['pointer', 'pointer', 'int', 'pointer', 'int'], 'thiscall');
+  const lookup = new NativeFunction(gameBase().add((optimized() || build()).find), 'pointer', ['pointer', 'pointer', 'int', 'pointer', 'int'], 'thiscall');
   const text = Memory.allocUtf8String(path);
   const obj = lookup(mgr, text, 0, ptr(0), 1);
   return looksLikeObject(obj) ? obj : ptr(0);
@@ -307,6 +324,21 @@ rpc.exports = {
   load(path) { Module.load(path); }, // the in-game F8 overlay (tools/overlay)
 };
 
+// The game checks for Star Rider areas before it knows that the rider is one: whoever logged out in such an
+// area is sent to Moorland at login. So the scripts for that are deleted as soon as they are loaded.
+const KICKS = ['global/ForcePlayerFromRestrictedArea', 'global/ForcePlayerBackToMoorland'];
+let lastKicks = 0;
+function removeKicks() {
+  if (gameHwnd.isNull() || Date.now() - lastKicks < 250) return;
+  lastKicks = Date.now();
+  try {
+    for (const path of KICKS) if (!findGlobal(path).isNull()) pending.push(path + '.Delete();');
+  } catch (e) {
+    lastKicks = Infinity;
+    log('kick check stopped ' + e);
+  }
+}
+
 function runPending() {
   if (runningMenu || pending.length === 0) return;
   const mgr = objectManager();
@@ -316,10 +348,13 @@ function runPending() {
     // PXScript interpreter: (context object, utf-8 script, local object)
     let run;
     if (is2014()) {
-      const plain = new NativeFunction(gameBase().add(0x9ad30), 'int', ['pointer', 'int'], 'stdcall');
+      const plain = new NativeFunction(gameBase().add(optimized().run), 'int', ['pointer', 'int'], 'stdcall');
       run = (context, script, local) => plain(script, local);
+    } else if (optimized()) {
+      const plain = new NativeFunction(gameBase().add(optimized().run), 'int', ['pointer', 'pointer', 'int'], 'stdcall');
+      run = (context, script, local) => plain(script, context, local);
     } else {
-      run = new NativeFunction(gameBase().add(0x216da0), 'int', ['pointer', 'pointer', 'int'], 'thiscall');
+      run = new NativeFunction(gameBase().add(build().run), 'int', ['pointer', 'pointer', 'int'], 'thiscall');
     }
     while (pending.length) {
       const cmd = pending.shift();
@@ -336,11 +371,11 @@ function runPending() {
 // The game only applies the master volume when its slider moves, never at the start.
 let volumeDone = MASTER_VOLUME === null;
 function applyVolume() {
-  if (volumeDone || is2014()) return; // address only known for 2015
+  if (volumeDone || !build()) return;
   try {
-    if (gameBase().add(0x3e2e30).readPointer().isNull()) return; // no sound device yet
+    if (gameBase().add(build().sound).readPointer().isNull()) return; // no sound device yet
     volumeDone = true;
-    const set = new NativeFunction(gameBase().add(0x2d16e0), 'int', ['float'], 'stdcall');
+    const set = new NativeFunction(gameBase().add(build().volume), 'int', ['float'], 'stdcall');
     log('master volume ' + MASTER_VOLUME + ' result=' + set(MASTER_VOLUME));
   } catch (e) {
     volumeDone = true;
@@ -355,26 +390,27 @@ function hookMainThread(name) {
     onEnter() {
       keepDaylight();
       applyVolume();
+      removeKicks();
       runPending();
     }
   });
 }
 
 // Chat bubbles: the client looks up a chat sender only among the *other* players, so the local rider
-// never gets a bubble. Return the local rider when the chat handler (0x5D8880) asks for our own id.
+// never gets a bubble. Return the local rider when the chat handler asks for our own id.
 function hookOwnChatBubble() {
-  if (is2014()) return; // addresses only known for 2015
-  const base = Process.getModuleByName('PXStudioRuntimeMMO.exe').base;
-  const at = (va) => base.add(va - 0x400000);
+  const b = optimized() || build();
+  if (!b || !b.playerById) return;
+  const at = (rva) => gameBase().add(rva);
   const USER_ID = 1; // same as USER_ID in serveur_sso_2014.py
-  Interceptor.attach(at(0x5f1350), {
+  Interceptor.attach(at(b.playerById), {
     onEnter(args) {
       const ret = this.returnAddress;
-      this.own = args[0].toInt32() === USER_ID && ret.compare(at(0x5d8880)) > 0 && ret.compare(at(0x5d8b00)) < 0;
+      this.own = args[0].toInt32() === USER_ID && ret.compare(at(b.chat[0])) > 0 && ret.compare(at(b.chat[1])) < 0;
     },
     onLeave(retval) {
       if (this.own && retval.isNull()) {
-        retval.replace(at(0x7e2bc4).readPointer());
+        retval.replace(at(b.rider).readPointer());
         log('local rider for own id');
       }
     },
