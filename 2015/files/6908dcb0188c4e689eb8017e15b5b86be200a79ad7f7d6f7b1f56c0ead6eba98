@@ -1,0 +1,162 @@
+"""Small test menu for the local client: press F8 in the game to show or hide it.
+
+Teleports and the other buttons are PXScript lines run inside the game (see trace_2014.js);
+level and permission go to the local server.
+"""
+from __future__ import annotations
+
+import ctypes
+import json
+import tkinter as tk
+import urllib.request
+from ctypes import wintypes
+from tkinter import ttk
+
+VK_F8 = 0x77
+SERVER = "http://127.0.0.1:28080/api/cheat"
+
+# name -> object to move next to, or (x, y, z)
+PLACES = {
+    "Moorland": "global/MoorlandStable",
+    "Silverglade Village": "global/SilvergladeVillage/ClockTowerRoom/ClockTowerRoom/EnterExit/HorseExitPos",
+    "Silverglade Manor": "global/Winery/Cafe/HorseExitPos",
+    "Jarlaheim": "global/JarlaheimWall/DevilsGapDoor",
+    "Firgrove": "global/FirgroveStable",
+    "Valedale": "global/ValedaleStable",
+    "Fort Pinta": (280, 40, -645),
+    "Golden Hills": "global/GoldenleafStable",
+    "Jorvik Stable": "global/LocationJorvikStableStable",
+    "New Hillcrest": "global/LocationNewHillCrestStable",
+    "Steve's Farm": "global/StevesFarm",
+    "Shopping Mall": "global/TheShoppingMall/EnterPos",
+    "Pier 13": "global/JorvikCityHarbor/EnterPos",
+    "Aideen's Plaza": "global/OldTownSquare/EnterPos",
+    "Governor's Fall": "global/LeonardoStreetCorner/EnterPos",
+    "Dino Valley Aufzug": (907, 135, 1306),
+    "Nic Stoneground": (1043, 65, 1573),
+    "North Link (gesperrt)": (-135, 80, 1808),
+}
+
+# Most places are Star Rider areas; the game's own scripts would send you straight back to Moorland.
+NO_KICK = ("global/PlayerFallFailWindow.Delete(); global/ForcePlayerFromRestrictedArea.Delete(); "
+           "global/ForcePlayerBackToMoorland.Delete(); ")
+
+ACTIONS = {
+    "Pferd zu mir": "global/Horse.SetOrientationByObject(global/Player);",
+    "Ich zum Pferd": "global/Player.SetOrientationByObject(global/Horse);",
+    "Kleiderschrank": "global/MyStableWindow.Start();",
+    "Kein Sturz / Warnungen": NO_KICK,
+    "Regen an": "global/ViewportEffect.SetEnableRainEffect(1);",
+    "Regen aus": "global/ViewportEffect.SetEnableRainEffect(0);",
+}
+
+
+def server(query: str = "") -> dict:
+    with urllib.request.urlopen(f"{SERVER}?{query}", timeout=3) as reply:
+        return json.load(reply)
+
+
+def run(script, pid: int, game_running) -> None:
+    """Show the menu until the game process ends."""
+    user32 = ctypes.windll.user32
+    root = tk.Tk()
+    root.title("SSO Test-Menü (F8)")
+    root.attributes("-topmost", True)
+    root.resizable(False, False)
+    root.withdraw()
+    root.protocol("WM_DELETE_WINDOW", root.withdraw)
+    status = tk.StringVar(value="F8 blendet das Menü ein und aus.")
+    on_foot = tk.BooleanVar(value=False)
+
+    def send(command: str) -> None:
+        try:
+            script.exports_sync.run(command)
+            status.set("Ausgeführt.")
+        except Exception as exc:
+            status.set(f"Fehler: {exc}")
+
+    def teleport(target) -> None:
+        who = "global/Player" if on_foot.get() else "global/Horse"
+        if isinstance(target, tuple):
+            send(f"{NO_KICK}{who}.SetPosition({target[0]}, {target[1]}, {target[2]});")
+        else:
+            send(f"{NO_KICK}{who}.SetOrientationByObject({target});")
+
+    places = ttk.LabelFrame(root, text="Teleport", padding=6)
+    places.pack(fill="x", padx=8, pady=4)
+    for i, (name, target) in enumerate(PLACES.items()):
+        ttk.Button(places, text=name, width=20, command=lambda t=target: teleport(t)).grid(row=i // 3, column=i % 3)
+    ttk.Checkbutton(places, text="Ich bin zu Fuß", variable=on_foot).grid(row=len(PLACES) // 3 + 1, column=0, sticky="w")
+
+    actions = ttk.LabelFrame(root, text="Aktionen", padding=6)
+    actions.pack(fill="x", padx=8, pady=4)
+    for i, (name, command) in enumerate(ACTIONS.items()):
+        ttk.Button(actions, text=name, width=20, command=lambda c=command: send(c)).grid(row=i // 3, column=i % 3)
+
+    player = ttk.LabelFrame(root, text="Spieler", padding=6)
+    player.pack(fill="x", padx=8, pady=4)
+    level, access = tk.StringVar(), tk.StringVar()
+
+    def apply(name: str, value: str) -> None:
+        try:
+            reply = server(f"{name}={int(value)}" if name else "")
+        except Exception as exc:
+            status.set(f"Fehler: {exc}")
+            return
+        level.set(reply["level"])
+        access.set(reply["access"])
+        if name == "level":
+            status.set("Level gesetzt." if reply["live"] else "Level gesetzt, gilt nach Neustart.")
+        elif name == "access":
+            status.set("Berechtigung gesetzt, gilt nach Neustart.")
+
+    for row, (text, name, var) in enumerate((("Level (1-150)", "level", level), ("Berechtigung", "access", access))):
+        ttk.Label(player, text=text, width=14).grid(row=row, column=0, sticky="w")
+        ttk.Entry(player, textvariable=var, width=8).grid(row=row, column=1)
+        ttk.Button(player, text="Setzen", command=lambda n=name, v=var: apply(n, v.get())).grid(row=row, column=2)
+    ttk.Label(player, text="0 = frei, 50 = Star Rider, 60 = Chat, 100 = Game Master").grid(row=2, column=0, columnspan=3, sticky="w")
+
+    custom = ttk.LabelFrame(root, text="Eigener Befehl (PXScript)", padding=6)
+    custom.pack(fill="x", padx=8, pady=4)
+    command = tk.StringVar()
+    entry = ttk.Entry(custom, textvariable=command, width=52)
+    entry.pack(side="left")
+    entry.bind("<Return>", lambda _e: send(command.get()))
+    ttk.Button(custom, text="Los", command=lambda: send(command.get())).pack(side="left")
+
+    ttk.Label(root, textvariable=status).pack(anchor="w", padx=8, pady=(0, 6))
+
+    def foreground_is_ours() -> bool:
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(owner))
+        return owner.value in (pid, ctypes.windll.kernel32.GetCurrentProcessId())
+
+    def toggle() -> None:
+        if root.state() == "withdrawn":
+            apply("", "")
+            root.deiconify()
+            root.lift()
+        else:
+            root.withdraw()
+
+    was_down = False
+
+    def poll_key() -> None:
+        nonlocal was_down
+        state = user32.GetAsyncKeyState(VK_F8)
+        down = bool(state & 0x8000)
+        tapped = bool(state & 1) and not down  # pressed and released between two polls
+        if ((down and not was_down) or (tapped and not was_down)) and foreground_is_ours():
+            toggle()
+        was_down = down
+        root.after(50, poll_key)
+
+    def poll_game() -> None:
+        if not game_running():
+            root.destroy()
+            return
+        root.after(2000, poll_game)
+
+    poll_key()
+    root.after(2000, poll_game)
+    root.mainloop()

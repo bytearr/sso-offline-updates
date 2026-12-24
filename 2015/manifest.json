@@ -1,5 +1,5 @@
 {
- "news": "F8-Menü im Launcher-Look, Fliegen bleibt über dem Boden, Teleports gehen auch zu Fuß, neu: Jorvik City, Pandoria, Wolkenreich, Zirkus und mehr je nach Version",
+ "news": "Fliegen folgt jetzt in allen Versionen der Maus, Star Coins und Level wirken sofort, Level bis 150. Neu im F8-Menü: Quests, Items, Position merken, Tempo, Schwerkraft, Sichtfeld, Größen und Fotomodus.",
  "files": [
   {
    "path": "SSO.exe",
@@ -38,13 +38,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "4b61b810ea7b0c0cc0e1294123eb64031c849b1113aca4b2a543069b250ae06d",
-   "size": 1097728
+   "sha256": "fd6650163a664206acd87c98a1c46f5115fa7a125bcabea2407516ae8bc406cd",
+   "size": 1115136
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "5447b652824d9f0a5bc0d7b0af185b7b1440db0a86f8e48107faba694a15102c",
-   "size": 114670
+   "sha256": "1bf775c0dcc9f633475c74aa8079ee4b7b2852ec75af255cd4765f158f045cf2",
+   "size": 117094
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -63,8 +63,8 @@
   },
   {
    "path": "versions/2015/menu_2014.py",
-   "sha256": "f06b960f8d26fc4db84ce3d4992f58f6a6738461e9ca51c7567da884a3cba340",
-   "size": 6782
+   "sha256": "6908dcb0188c4e689eb8017e15b5b86be200a79ad7f7d6f7b1f56c0ead6eba98",
+   "size": 6783
   },
   {
    "path": "versions/2015/trace_2014.js",
