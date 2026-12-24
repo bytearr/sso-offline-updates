@@ -3,6 +3,7 @@
 const UDP_HOST = '127.0.0.1';
 const UDP_PORT = 18974;
 const HTTP_PORT = 28080;
+const WINDOW = null; // [width, height, without a frame], set by lancer_jeu_2014.py
 const MASTER_VOLUME = null; // 0 to 1, filled in by lancer_jeu_2014.py
 const LOG_URL = 'http://127.0.0.1:28080/api/trace';
 
@@ -222,7 +223,75 @@ const BUILDS = {
   0x56c5bb68: { manager: 0x6d80, find: 0x1c4320, run: 0x226140, volume: 0x2e1a40, sound: 0x3f9b60, // 2016.02.18
     playerById: 0x1ffa90, chat: [0x1e6fa0, 0x1e7420], rider: 0x3f98fc },
 };
+// The optimized builds: root = global with the root object.
+const OPTIMIZED = {
+  0x5440cb59: { root: 0x2ca974, find: 0x25c90, run: 0x9ad30 }, // 2014.10.17
+  0x58a1cb78: { root: 0x377b60, find: 0x98d60, run: 0x935d0, // 2017.02.13
+    playerById: 0xbdd50, chat: [0xc70e0, 0xc73c0], rider: 0x37a688 },
+  0x59f06644: { root: 0x42a0e0, find: 0xda520, run: 0xcbbf0, handler: 12, // 2017.10.25
+    playerById: 0xfd7a0, chat: [0x1068e0, 0x106bd0], rider: 0x42cc58,
+    displayMode: 0xaec50 },
+};
 function build() { return BUILDS[gameStamp()]; } // undefined for other versions
+function optimized() { return OPTIMIZED[gameStamp()]; }
+
+// The size chosen in the launcher.
+function keepWindowSize() {
+  if (!WINDOW) return;
+  const [width, height, full] = WINDOW;
+  // A plain fullscreen window: Alt+Tab keeps working, unlike with the exclusive mode of the game.
+  // The game puts its frame back on and moves the window (to another screen, too), so hold it in place.
+  let main = ptr(0);
+  const popup = ptr('0x90000000'); // no frame, visible
+  const cover = (args, at) => [0, 0, width, height].forEach((value, i) => { args[at + i] = ptr(value); });
+  if (full) {
+    Interceptor.attach(exportAddr('user32.dll', 'CreateWindowExA'), {
+      onEnter(args) {
+        const style = args[3].toUInt32();
+        this.main = main.isNull() && (style === 0x00cf0000 || style === 0x000a0000) && args[9].isNull();
+        if (!this.main) return;
+        args[3] = popup;
+        cover(args, 4);
+      },
+      onLeave(window) { if (this.main) main = ptr(window.toUInt32()); }
+    });
+    // It also adds the frame (title 4, borders 7, 8, 32, 33) to the size of its picture.
+    Interceptor.attach(exportAddr('user32.dll', 'GetSystemMetrics'), {
+      onEnter(args) { this.frame = main.isNull() && [4, 7, 8, 32, 33].includes(args[0].toInt32()); },
+      onLeave(size) { if (this.frame) size.replace(ptr(0)); }
+    });
+    Interceptor.attach(exportAddr('user32.dll', 'SetWindowLongA'), {
+      onEnter(args) { if (!main.isNull() && args[0].equals(main) && args[1].toInt32() === -16) args[2] = popup; }
+    });
+    Interceptor.attach(exportAddr('user32.dll', 'SetWindowPos'), {
+      onEnter(args) { if (!main.isNull() && args[0].equals(main)) cover(args, 2); }
+    });
+  }
+  // Newer versions change the window to the size of the whole screen, plus its frame. While they do that,
+  // they get the wanted size instead of the one of the screen.
+  const apply = optimized() && optimized().displayMode;
+  if (!apply) return;
+  let busy = false;
+  Interceptor.attach(gameModule().base.add(apply), {
+    onEnter() { busy = true; },
+    onLeave() { busy = false; }
+  });
+  Interceptor.attach(exportAddr('user32.dll', 'EnumDisplaySettingsA'), {
+    onEnter(args) { this.mode = args[2]; },
+    onLeave() {
+      if (!busy) return;
+      this.mode.add(108).writeU32(width);
+      this.mode.add(112).writeU32(height);
+    }
+  });
+  if (!full) Interceptor.attach(exportAddr('user32.dll', 'SetWindowPos'), {
+    onEnter(args) { if (busy) args[6] = ptr(args[6].toInt32() | 2); } // stays in the middle of the screen
+  });
+}
+keepWindowSize();
+
+// where the function for messages is in the function table of an object
+function handlerSlot() { return (optimized() && optimized().handler) || 8; }
 
 function readable(address) {
   if (address.isNull()) return false;
@@ -235,8 +304,8 @@ function readable(address) {
 }
 
 function objectManager() {
-  if (!is2014() && !build()) return ptr(0);
-  const mgr = is2014() ? gameBase().add(0x2ca974).readPointer()
+  if (!optimized() && !build()) return ptr(0);
+  const mgr = optimized() ? gameBase().add(optimized().root).readPointer()
     : new NativeFunction(gameBase().add(build().manager), 'pointer', [])();
   return readable(mgr) ? mgr : ptr(0);
 }
@@ -244,7 +313,7 @@ function objectManager() {
 function findGlobal(path) {
   const mgr = objectManager();
   if (mgr.isNull()) return ptr(0);
-  const lookup = new NativeFunction(gameBase().add(is2014() ? 0x25c90 : build().find), 'pointer', ['pointer', 'pointer', 'int', 'pointer', 'int'], 'thiscall');
+  const lookup = new NativeFunction(gameBase().add((optimized() || build()).find), 'pointer', ['pointer', 'pointer', 'int', 'pointer', 'int'], 'thiscall');
   const text = Memory.allocUtf8String(path);
   const obj = lookup(mgr, text, 0, ptr(0), 1);
   return looksLikeObject(obj) ? obj : ptr(0);
@@ -255,7 +324,7 @@ function looksLikeObject(obj) {
   try {
     const vtable = obj.readPointer();
     if (!readable(vtable)) return false;
-    const method = vtable.add(8).readPointer();
+    const method = vtable.add(handlerSlot()).readPointer();
     const mod = gameModule();
     return method.compare(mod.base) >= 0 && method.compare(mod.base.add(mod.size)) < 0;
   } catch (e) {
@@ -265,7 +334,7 @@ function looksLikeObject(obj) {
 
 function setFloat(obj, message, value) {
   if (!looksLikeObject(obj)) return false;
-  const fn = new NativeFunction(obj.readPointer().add(8).readPointer(), 'int', ['pointer', 'int', 'pointer', 'pointer'], 'thiscall');
+  const fn = new NativeFunction(obj.readPointer().add(handlerSlot()).readPointer(), 'int', ['pointer', 'int', 'pointer', 'pointer'], 'thiscall');
   const buf = Memory.alloc(4);
   buf.writeFloat(value);
   fn(obj, message, buf, ptr(0));
@@ -317,6 +386,21 @@ rpc.exports = {
   load(path) { Module.load(path); }, // the in-game F8 overlay (tools/overlay)
 };
 
+// The game checks for Star Rider areas before it knows that the rider is one: whoever logged out in such an
+// area is sent to Moorland at login. So the scripts for that are deleted as soon as they are loaded.
+const KICKS = ['global/ForcePlayerFromRestrictedArea', 'global/ForcePlayerBackToMoorland'];
+let lastKicks = 0;
+function removeKicks() {
+  if (gameHwnd.isNull() || Date.now() - lastKicks < 250) return;
+  lastKicks = Date.now();
+  try {
+    for (const path of KICKS) if (!findGlobal(path).isNull()) pending.push(path + '.Delete();');
+  } catch (e) {
+    lastKicks = Infinity;
+    log('kick check stopped ' + e);
+  }
+}
+
 function runPending() {
   if (runningMenu || pending.length === 0) return;
   const mgr = objectManager();
@@ -326,8 +410,11 @@ function runPending() {
     // PXScript interpreter: (context object, utf-8 script, local object)
     let run;
     if (is2014()) {
-      const plain = new NativeFunction(gameBase().add(0x9ad30), 'int', ['pointer', 'int'], 'stdcall');
+      const plain = new NativeFunction(gameBase().add(optimized().run), 'int', ['pointer', 'int'], 'stdcall');
       run = (context, script, local) => plain(script, local);
+    } else if (optimized()) {
+      const plain = new NativeFunction(gameBase().add(optimized().run), 'int', ['pointer', 'pointer', 'int'], 'stdcall');
+      run = (context, script, local) => plain(script, context, local);
     } else {
       run = new NativeFunction(gameBase().add(build().run), 'int', ['pointer', 'pointer', 'int'], 'thiscall');
     }
@@ -365,6 +452,7 @@ function hookMainThread(name) {
     onEnter() {
       keepDaylight();
       applyVolume();
+      removeKicks();
       runPending();
     }
   });
@@ -373,8 +461,8 @@ function hookMainThread(name) {
 // Chat bubbles: the client looks up a chat sender only among the *other* players, so the local rider
 // never gets a bubble. Return the local rider when the chat handler asks for our own id.
 function hookOwnChatBubble() {
-  const b = build();
-  if (!b) return;
+  const b = optimized() || build();
+  if (!b || !b.playerById) return;
   const at = (rva) => gameBase().add(rva);
   const USER_ID = 1; // same as USER_ID in serveur_sso_2014.py
   Interceptor.attach(at(b.playerById), {

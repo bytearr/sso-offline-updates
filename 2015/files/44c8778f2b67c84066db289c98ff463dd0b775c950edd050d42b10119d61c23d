@@ -37,9 +37,9 @@ It replaces `setup.bat`, `start.bat` and `console.bat`:
 
 - **Spielen**: one click backs up the save, starts the server (without a console window) and then
   the game. Closing the game stops the server again.
-- **Version** (bottom right of the first page): switches between the 2015, the 2014.10.17 and the 2016.02.18 client.
+- **Version** (bottom right of the first page): switches between the 2015, the 2014.10.17, the 2016.02.18, the 2017.02.13 and the 2017.10.25 client.
   Each has its own rider, saves, backups, settings and logs: `versions\2014\joueur.json` and
-  `Spielstaende\2014\` belong to 2014, the same with 2016. All use the same scripts from `versions\2015\`.
+  `Spielstaende\2014\` belong to 2014, the same with 2016, 2017 and 2017-10. All use the same scripts from `versions\2015\`.
 - **Einstellungen > Spiel**: graphics, volumes, VSync and the window size, applied at the next start.
   Locked while the game runs. The window size is stored in `launcher.json`, the rest in `Settings.pxo`.
 - **Einstellungen > Einrichtung**: the one-time setup with progress. Same steps as `setup.bat`. "Reparieren" runs
