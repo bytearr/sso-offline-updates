@@ -1,5 +1,5 @@
 {
- "news": "Star Stable 2019.05.29 läuft jetzt auch, mit F8-Menü, Fliegen und Umfärben. Abgebrochene Rennen zählen nicht mehr als Bestzeit.",
+ "news": "F8-Menü im Launcher-Look, Fliegen bleibt über dem Boden, Teleports gehen auch zu Fuß, neu: Jorvik City, Pandoria, Wolkenreich, Zirkus und mehr je nach Version",
  "files": [
   {
    "path": "SSO.exe",
@@ -38,8 +38,8 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "c31c5e7f6aeb87e7f5b5b0d11e75b9c85fd6a94e7987825345753d0cd229bd14",
-   "size": 868864
+   "sha256": "4b61b810ea7b0c0cc0e1294123eb64031c849b1113aca4b2a543069b250ae06d",
+   "size": 1097728
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
