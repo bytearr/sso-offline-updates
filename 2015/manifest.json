@@ -38,8 +38,8 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "fd6650163a664206acd87c98a1c46f5115fa7a125bcabea2407516ae8bc406cd",
-   "size": 1115136
+   "sha256": "a29cc372f47044ea9e9c251697c36ffdeaf5640f304503ae8fd50e1ba41e9680",
+   "size": 1012736
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
