@@ -1,5 +1,5 @@
 {
- "news": "Fliegen folgt jetzt in allen Versionen der Maus, Star Coins und Level wirken sofort, Level bis 150. Neu im F8-Menü: Quests, Items, Position merken, Tempo, Schwerkraft, Sichtfeld, Größen und Fotomodus.",
+ "news": "Kleidung und Quest-Belohnungen bleiben jetzt im Rucksack, auch nach dem Neustart. Baumeister Donald hat seinen Text wieder, ebenso ein paar andere Quests in den neueren Versionen.",
  "files": [
   {
    "path": "SSO.exe",
@@ -43,8 +43,8 @@
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "1bf775c0dcc9f633475c74aa8079ee4b7b2852ec75af255cd4765f158f045cf2",
-   "size": 117094
+   "sha256": "5d0d11df5018d33a8b0b267cb38cf33cd0c8babaa1b89b04e78feccb0db9a25a",
+   "size": 118885
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -68,8 +68,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "2db32b118d6532bd47e8164f17e407606e355035fe076bfd295ab0217a004ff9",
-   "size": 19094
+   "sha256": "185ff2b81ac7feb6af181c7621f90882325108769df18d263d43ad1eb087bb87",
+   "size": 19938
   },
   {
    "path": "versions/2015/objets_2015.json",

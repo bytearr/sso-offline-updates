@@ -98,6 +98,8 @@ HOME_STABLE_DEFAULT = 12
 # Game item slot -> index in the 9 clothes names of message 23
 # (0 face, 1 hair, 2 eyes, 3 top, 4 pants, 5 shoes, 6 gloves, 7 hat, 8 head decoration).
 RIDER_SLOTS = {0: 7, 1: 3, 2: 6, 3: 4, 4: 5, 7: 8}
+# What is worn in such a slot when the piece is taken off. The client never puts these in the bag.
+RIDER_EMPTY = {0: "NoHat", 1: "NoTop", 2: "NoHands", 3: "NoPants", 4: "NoShoes", 7: ""}
 # Competition ids written by the race invite scripts. Login looks each id up and crashes on a miss,
 # so only ids from this set are sent back.
 COMPETITION_IDS = {
@@ -121,6 +123,9 @@ XP_TABLE = [
     23000, 28000, 33000, 40000, 47000, 54000, 62000, 70000, 80000, 90000,
     100000, 110000, 120000, 135000,
 ]
+MAX_LEVEL = 150  # the game had 26 levels; every further one needs 1000 xp more than the one before
+while len(XP_TABLE) <= MAX_LEVEL + 1:
+    XP_TABLE.append(XP_TABLE[-1] + 15000 + 1000 * (len(XP_TABLE) - 26))
 
 DEFAULT_SAVE = {
     "name": USER_NAME,
@@ -523,10 +528,8 @@ def valid_factions() -> set:
 
 
 def xp_bounds(level: int) -> tuple[int, int]:
-    level = max(1, min(level, len(XP_TABLE) - 1))
-    start = XP_TABLE[level]
-    nxt = XP_TABLE[level + 1] if level + 1 < len(XP_TABLE) else XP_TABLE[-1]
-    return start, nxt
+    level = max(1, min(level, MAX_LEVEL))
+    return XP_TABLE[level], XP_TABLE[level + 1]
 
 
 def horse_xp_for_level(level: int) -> int:
@@ -1418,6 +1421,9 @@ def handle_login(addr, client, body: bytes) -> None:
         return
     send_msg(addr, client, 14, struct.pack("<I", USER_ID), flags=0x01)
     save = load_save()
+    if any(_inv_entry(entry)[1] == 0 for entry in _inv_list(save)):
+        place_items(save)
+        write_save(save)
     send_msg(addr, client, 23, build_player_create(save), flags=0x01)
     champ["peer"] = (addr, client)
     champ["runs"].clear()
@@ -1477,6 +1483,21 @@ def remove_item(save: dict, item: int, kind: int, var: int) -> None:
         return
 
 
+BACKPACK, BACKPACK_PLACES = 2, 48  # kind of the backpack; its places are the variants 0 to 47
+
+
+def place_items(save: dict) -> None:
+    """Give items without a place (kind 0: quest rewards, gifts from the menu) one in the backpack.
+    The client does not show them otherwise. What does not fit waits for the next login."""
+    inv = [list(_inv_entry(entry)) for entry in _inv_list(save)]
+    used = {entry[2] for entry in inv if entry[1] == BACKPACK}
+    free = (place for place in range(BACKPACK_PLACES) if place not in used)
+    for entry in inv:
+        if entry[1] == 0 and (place := next(free, None)) is not None:
+            entry[1:3] = BACKPACK, place
+    save["inventory"] = inv
+
+
 def horse_slot(name: str) -> int | None:
     """Which of the 13 horse equipment slots an object goes to, from its name."""
     n = (name or "").lower()
@@ -1526,7 +1547,7 @@ def signed32(value) -> int:
 
 
 def level_for_xp(xp: int) -> int:
-    return max(1, max((i for i, threshold in enumerate(XP_TABLE) if xp >= threshold), default=0))
+    return max(1, max((i for i, threshold in enumerate(XP_TABLE[: MAX_LEVEL + 1]) if xp >= threshold), default=0))
 
 
 def horse_level_for_xp(xp: int) -> int:
@@ -1566,7 +1587,7 @@ def give_reward(save: dict, qid: int) -> None:
     item = int(q.get("item", 0) or 0)
     if item:
         qty = max(1, int(q.get("item_qty", 1) or 1))
-        # Quest items go to the bag: kind 0 / variant 0 means "no equipment slot" for the client.
+        # No place yet: the client reports it with shop op 8, else place_items finds one at the next login.
         add_item(save, item, 0, 0, qty)
         # If the client also reports the item with shop op 8 right after the quest, handle_shop
         # recognises this as the confirmation of the same item instead of adding it twice.
@@ -1586,11 +1607,19 @@ def push_level(save: dict) -> bool:
     return True
 
 
+def quest_path(quest: int) -> str:
+    """Where the client keeps a quest: E01_Quest_L01_C0105_002 is in Episode1/Chain105."""
+    name = str((QUESTS.get(quest) or {}).get("nom") or "")
+    chain = re.search(r"_C(\d+)_", name)
+    return f"global/QuestManager/Episode1/Chain{int(chain[1])}/{name}" if chain else ""
+
+
 def cheat(query: dict) -> dict:
     """Test menu: change the save and, where the client allows it, the running game.
 
     level, access, first, last, shillings, starcoins; horse_name / horse_level (ridden horse),
-    horse_add=<sale id> [name], horse_ride=<number>, horse_delete=<number>; offers=1 lists the sale ids.
+    horse_add=<sale id> [name], horse_ride=<number>, horse_delete=<number>; offers=1 lists the sale ids;
+    item=<name> [qty]; quest_reset=<id>; discover=1; race_reset=1; quests=<text> and items=<text> search the lists.
     """
     save = load_save()
     live = False
@@ -1600,7 +1629,7 @@ def cheat(query: dict) -> dict:
         create_horse(save, int(query["horse_add"]), clean_name(query.get("name", "")))
         changed = True
     if "level" in query:
-        level = max(1, min(len(XP_TABLE) - 1, int(query["level"])))
+        level = max(1, min(MAX_LEVEL, int(query["level"])))
         save["xp"], save["level"] = XP_TABLE[level], level
         changed = True
     if "access" in query:
@@ -1653,11 +1682,29 @@ def cheat(query: dict) -> dict:
         if number in numbers and number != int(current_horse(save)["number"]):
             save["horses"] = [h for h in save["horses"] if int(h["number"]) != number]
             changed = True
+    if query.get("item") in OBJECT_IDS:
+        add_item(save, OBJECT_IDS[query["item"]], 0, 0, max(1, min(999, int(query.get("qty") or 1))))
+        changed = True
+    if "quest_reset" in query:
+        save["quests"] = [q for q in save.get("quests") or [] if int(q.get("id") or 0) != int(query["quest_reset"])]
+        changed = True
+    if "discover" in query:
+        known = {int(d["id"]) for d in save["discovered"]}
+        save["discovered"] += [{"id": place, "state": 1, "extra": 0} for place in LOCATIONS if place not in known]
+        changed = True
+    if "race_reset" in query:
+        save["race_times"] = {}
+        changed = True
     if changed:
         write_save(save)
         if any(k in query for k in ("level", "shillings", "horse_level")):
             live = push_level(save)
             save = load_save()
+        if "starcoins" in query and champ["peer"]:
+            # the reply to an overnight stay without quests: only carries the new total
+            addr, client = champ["peer"]
+            send_msg(addr, client, 44, struct.pack("<II", 0, int(save["star_coins"])), flags=0x01)
+            live = True
     state = {
         "status": 1,
         "world": int(in_world),
@@ -1674,6 +1721,16 @@ def cheat(query: dict) -> dict:
         "stats": ",".join(str(int(v)) for v in (current_horse(save).get("stats") or [0] * 5)[:5]),
         "equip": "|".join(str(n or "") for n in (current_horse(save).get("equipment") or HORSE_DEFAULT_EQUIPMENT)[:13]),
     }
+    if "quests" in query:
+        # the open ones first; with a text also the others whose number or name has it
+        states = {int(q.get("id") or 0): int(q.get("state") or 0) for q in save.get("quests") or []}
+        wanted = query["quests"].strip().lower()
+        ids = [q for q in states if states[q] != 5] if not wanted else [
+            q for q in QUESTS if wanted == str(q) or wanted in str((QUESTS[q] or {}).get("nom") or "").lower()]
+        state["quests"] = [(q, states.get(q, 0), quest_path(q)) for q in ids[:60] if quest_path(q)]
+    if "items" in query:
+        wanted = query["items"].strip().lower()
+        state["items"] = [n for n in OBJECT_IDS if wanted in n.lower()][:80] if wanted else []
     if "offers" in query:
         state["offers"] = [
             (sale, f"{(info.get('objets') or {}).get('12', '?')} ({str(info.get('source', '')).replace('FO_', '').replace('.pxo', '')})")
@@ -2056,6 +2113,10 @@ def handle_shop(addr, client, body: bytes) -> None:
                 # the client echoes a quest item reward the server already granted in give_reward
                 confirmed = True
                 save["pending_item"] = None
+                if kind:                                    # now it is known where the client put it
+                    for _ in range(max(1, qty)):
+                        remove_item(save, item, 0, 0)
+                    add_item(save, item, kind, variant, max(1, qty))
                 log(f"shop op 8 confirms quest item {item} x{qty} (not added twice)")
         if not confirmed:
             add_item(save, item, kind, variant, max(1, qty))
@@ -2084,33 +2145,43 @@ def handle_shop(addr, client, body: bytes) -> None:
                 other["kind"], other["variant"] = kind, variant
             else:
                 other[1], other[2] = kind, variant
-    if op == 6 and len(vals) >= 8:                          # equipped
-        remove_item(save, item, kind, variant)
+    if op == 9 and len(vals) > 5:                           # used up and turned into something else
+        entry = next((x for x in inventory if _inv_entry(x)[:3] == (item, kind, variant)), None)
+        if entry is not None:
+            inventory.remove(entry)
+        add_item(save, vals[5], kind, variant, max(1, qty))
+    if op == 6 and len(vals) >= 8:                          # put on, or taken off (item 0)
+        # wire: op, item, bag place (kind, variant), 0, the piece worn before, 1 = on the horse,
+        # [horse number], slot. The piece worn before takes the place in the bag.
+        old = vals[5]
         name = OBJECT_NAMES.get(item, "")
-        if vals[6] == 1:                                    # on the horse
-            horse = current_horse(save)
-            # wire for a horse equip: op, item, kind, variant, qty, ?, 1 (horse flag),
-            # horse number, slot index (0 reins, 1 saddle, 2 blanket, 3 shoes, 4 tail deco,
-            # 5 head deco, 6 leg wraps, 7-10 saddle bags, 11 mane, 12 coat)
-            slot = vals[8] if len(vals) >= 9 and 0 <= vals[8] <= 12 else None
-            if slot is None:
-                slot = horse_slot(name) if name else None
-            old = horse["equipment_ids"].pop(str(slot), None) if slot is not None else None
-            if slot is not None and name:
+        if item:
+            remove_item(save, item, kind, variant)
+        if vals[6] == 1:
+            horse = next((h for h in save["horses"] if int(h.get("number") or 0) == vals[7]), None) or current_horse(save)
+            # 0 reins, 1 saddle, 2 blanket, 3 shoes, 4 tail deco, 5 head deco, 6 leg wraps,
+            # 7-10 saddle bags, 11 mane, 12 coat
+            slot = vals[8] if len(vals) >= 9 and 0 <= vals[8] <= 12 else horse_slot(name or OBJECT_NAMES.get(old, ""))
+            if slot is not None and (name or not item):
+                kept = horse["equipment_ids"].pop(str(slot), None)
                 horse["equipment"][slot] = name
-                horse["equipment_ids"][str(slot)] = item
+                if item:
+                    horse["equipment_ids"][str(slot)] = item
             else:
+                kept = None
                 log(f"shop: horse equip slot/name unknown item={item} name={name!r} vals={vals}")
-        else:                                               # on the rider
+        else:
             slot = vals[7]
-            old = save["equipment_ids"].pop(str(slot), None)
-            save["equipment_ids"][str(slot)] = item
-            if name and slot in RIDER_SLOTS:
-                save["clothes"][RIDER_SLOTS[slot]] = name
-            elif not name:
-                log(f"shop: rider equip name unknown item={item} vals={vals}")
-        if old and int(old) != item:
-            add_item(save, int(old), kind, variant, 1)      # the old piece goes back to the bag
+            kept = save["equipment_ids"].pop(str(slot), None)
+            if item:
+                save["equipment_ids"][str(slot)] = item
+            if slot in RIDER_SLOTS and (name or not item):
+                save["clothes"][RIDER_SLOTS[slot]] = name or RIDER_EMPTY[slot]
+            else:
+                log(f"shop: rider equip slot/name unknown item={item} vals={vals}")
+        old = old or int(kept or 0)
+        if old and OBJECT_NAMES.get(old, "") not in RIDER_EMPTY.values():
+            add_item(save, old, kind, variant, 1)
     if op == 13:                                            # hairdresser / make-up
         name = OBJECT_NAMES.get(item, "")
         if name.startswith("Hair_"):
@@ -2734,9 +2805,11 @@ class Handler(BaseHTTPRequestHandler):
             if query.get("format") != "text":
                 self._send(state)
                 return
-            lines = [f"{k}={v}" for k, v in state.items() if k not in ("horses", "offers")]
+            lines = [f"{k}={v}" for k, v in state.items() if k not in ("horses", "offers", "quests", "items")]
             lines += [f"horse={h['number']}|{h['level']}|{h['name']}" for h in state["horses"]]
             lines += [f"offer={sale}|{label}" for sale, label in state.get("offers", [])]
+            lines += [f"quest={quest}|{now}|{where}" for quest, now, where in state.get("quests", [])]
+            lines += [f"item={name}" for name in state.get("items", [])]
             data = "\n".join(lines).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
