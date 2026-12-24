@@ -1,0 +1,2881 @@
+"""Local SSO 2014/2015 login + game server."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import random
+import re
+import socket
+import struct
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse, parse_qsl
+
+import sso_proto_2014
+from sso_proto_2014 import (
+    Reader,
+    Writer,
+    build_header,
+    pack_packet,
+    parse_header,
+    starting_key,
+    unpack_packet,
+)
+
+ROOT = Path(__file__).resolve().parent
+# SSO_GAME_DIR: every game version keeps its own save and log in its folder.
+GAME = Path(os.environ.get("SSO_GAME_DIR") or ROOT).resolve()
+SAVE_PATH = GAME / "joueur.json"
+LOG_PATH = GAME / "serveur_log.txt"
+UDP_HOST = "0.0.0.0"
+UDP_PORT = 18974
+HTTP_PORT = 28080
+USER_ID = 1
+USER_NAME = "Rider"
+TICKET = "local-2014"
+# Value of global/Network.GetNetworkReleaseVersion(). 200 opens every ">= N" release gate in
+# this build (highest threshold: 170 Iceberg clothes shopkeeper, plus the <= 161 "to be
+# continued" branches). The client only asks the server for versioned *_v2.pxo files (message
+# 156) when the RecurringEvent tag DevNewContentTest is released - the server never releases
+# it - so the local world files (e.g. FO_Locations_FortPinta.pxo) stay in use.
+CONTENT_VERSION = 200
+# 0 = free account, >= 50 = Star Rider (areas + star), >= 60 = chat and emotes (the 2015 client
+# refuses to send chat unless the access level is >= 60 or == 30), >= 70 = lifetime Star Rider shop.
+# 100 is the local game-master level requested for this offline build.
+ACCESS_LEVEL = 100
+# Fresh-character spawn: in the gateway of Moorland Stables, facing the courtyard (values observed
+# in-game after the client settles). The old value (-160.818, 26.035, -393.601) was ~0.5 m off
+# against the gate post, so a brand new player spawned stuck on the outside.
+SPAWN = (-160.3163, 25.92, -393.4666)
+HORSE_SPAWN = (-158.5, 26.035, -391.2)
+# the client parents a stable horse to its box object, so its position is relative to the box
+STALL_LOCAL_POS = (0.0, 0.0, 0.0)
+ROT = (0, 0, 0, 32767)
+
+
+def game_stamp() -> int:
+    """Link time of the client exe, to tell the game versions apart."""
+    try:
+        with (GAME / "PXStudioRuntimeMMO.exe").open("rb") as fh:
+            head = fh.read(4096)
+        return struct.unpack_from("<I", head, struct.unpack_from("<I", head, 0x3C)[0] + 8)[0]
+    except (OSError, struct.error):
+        return 0
+
+
+# month of the game version; clients that are not listed are treated like 2015
+VERSION = {0x5440CB59: 201410, 0x55AF8818: 201507, 0x56C5BB68: 201602, 0x58A1CB78: 201702, 0x5BA2431B: 201809, 0x5CEE7812: 201905,
+           0x59F06644: 201710}.get(game_stamp(), 201507)
+sso_proto_2014.after_timer, sso_proto_2014.after_sequence = (12, 0) if VERSION >= 201905 else (8, 4) if VERSION >= 201809 else (0, 0)
+LISTS = {201602: "2016", 201702: "2017", 201710: "2017-10", 201809: "2018", 201905: "2019"}.get(VERSION, "2015")  # game data lists; 2014 only has things 2015 has too
+# Item definitions extracted from the game's Data/Manager.pxo: item id -> object name.
+OBJECT_NAMES_PATH = ROOT / f"objets_{LISTS}.json"
+PRICES_PATH = ROOT / f"prix_{LISTS}.json"
+QUESTS_PATH = ROOT / f"quetes_{LISTS}.json"
+SALE_HORSES_PATH = ROOT / f"chevaux_vente_{LISTS}.json"
+LOCATIONS_PATH = ROOT / f"locations_{LISTS}.json"
+ACHIEVEMENTS_PATH = ROOT / f"achievements_{LISTS}.json"
+OBJECT_NAMES: dict[int, str] = {}
+OBJECT_NAMES_SET: set[str] = set()
+OBJECT_IDS: dict[str, int] = {}
+PRICES: dict[int, dict] = {}
+QUESTS: dict[int, dict] = {}
+SALE_HORSES: dict = {}
+# Location ids from Data/Manager.pxo (type-158 records): id -> name (199 entries).
+LOCATIONS: dict[int, str] = {}
+# Achievement ids from Data/Manager.pxo: 1 MuckingMaster, 2 ShopTilYouDrop, 3 DiscoveredDemascusMine,
+# 4 DiscoveredJarlsTomb, 5 DiscoveredFortPinta, 6 DiscoveredDoyleAbbey, 7 WildBobcatTrackGold Medalist.
+ACHIEVEMENTS: dict[int, str] = {}
+# location id -> achievement id unlocked when that location is discovered
+DISCOVERY_ACHIEVEMENTS = {16: 3, 17: 4, 18: 6, 20: 5}  # DemascusMine, JarlsTomb, DoylesAbbey, FortPinta
+# Home stable "MoorlandStable" (location id 12, from locations_2015.json). The client looks the
+# id up in its LocationManager; an unknown id would crash, so it is validated on send.
+HOME_STABLE_DEFAULT = 12
+# Game item slot -> index in the 9 clothes names of message 23
+# (0 face, 1 hair, 2 eyes, 3 top, 4 pants, 5 shoes, 6 gloves, 7 hat, 8 head decoration).
+RIDER_SLOTS = {0: 7, 1: 3, 2: 6, 3: 4, 4: 5, 7: 8}
+# What is worn in such a slot when the piece is taken off. The client never puts these in the bag.
+RIDER_EMPTY = {0: "NoHat", 1: "NoTop", 2: "NoHands", 3: "NoPants", 4: "NoShoes", 7: ""}
+# Competition ids written by the race invite scripts. Login looks each id up and crashes on a miss,
+# so only ids from this set are sent back.
+COMPETITION_IDS = {
+    3, 4, 6, 7, 8, 9, 10, 11, 16, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
+    45, 46, 47, 48, 50, 54, 55, 57, 58, 59, 61, 62, 72, 73, 76, 78, 80, 82, 84, 87, 93, 94,
+    96, 101, 104, 109, 138,
+}
+HORSE_SELL_PRICE = 2500  # sub_702000 returns this constant; the client adds it locally on sell
+RIDER_DEFAULT = ["Head_6", "Hair_4", "Eyes_1", "BlueStableJacket", "BlueJeans", "NeatRidingboots", "BrownLeatherGloves", "NoHat", ""]
+# 13 horse equipment slots: 0 reins, 1 saddle, 2 blanket, 3 shoes, 4 tail deco, 5 head deco,
+# 6 leg wraps, 7-10 saddle bags, 11 mane, 12 coat.
+
+
+# The client wants the horse's items at login in another order (position in that list -> slot above),
+# in every version so far. Equip messages use the numbers above.
+HORSE_WIRE = [12, 11, 1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10]
+HORSE_DEFAULT_EQUIPMENT = ["", "", "", "", "", "", "", "", "", "", "", "HorseHair_1", "HorseBody_1"]
+HORSE_SHOP_DEFAULT = ["HorseReins", "HorseSaddle", "HorseBlanket", "HorseShoes", "", "", "", "", "", "", "", "HorseHair_3", "HorseBody_3"]
+XP_TABLE = [
+    0, 0, 150, 750, 1500, 2500, 4000, 6000, 8000, 10000, 13000, 16000, 19000,
+    23000, 28000, 33000, 40000, 47000, 54000, 62000, 70000, 80000, 90000,
+    100000, 110000, 120000, 135000,
+]
+MAX_LEVEL = 150  # the game had 26 levels; every further one needs 1000 xp more than the one before
+while len(XP_TABLE) <= MAX_LEVEL + 1:
+    XP_TABLE.append(XP_TABLE[-1] + 15000 + 1000 * (len(XP_TABLE) - 26))
+
+DEFAULT_SAVE = {
+    "name": USER_NAME,
+    "first_name": "Rider",
+    "last_name": "Moorland",
+    "level": 1,
+    "xp": 0,
+    "shillings": 5000,
+    "star_coins": 10000,
+    "clothes": list(RIDER_DEFAULT),
+    "equipment_ids": {},
+    "horses": [
+        {
+            "number": 1,
+            "name": "Star",
+            "xp": 0,
+            "level": 1,
+            "equipment": list(HORSE_DEFAULT_EQUIPMENT),
+            "equipment_ids": {},
+            "sale_id": 0,
+        }
+    ],
+    "ridden": 1,
+    "inventory": [],
+    "quests": [],
+    "reputations": [],
+    # discovered locations: list of {"id": location id, "state": 1, "extra": 0}
+    "discovered": [],
+    # unlocked achievements: list of {"id": achievement id, "value": progress}
+    "achievements": [],
+    # last values of the stat sync (message 60) and location heartbeat (message 159), kept for reference
+    "stat_sync": None,
+    "pulse159": [],
+    # quest item reward granted by the server: {"item", "qty", "t"} until the client confirms it
+    "pending_item": None,
+    "ecurie": HOME_STABLE_DEFAULT,
+    "home_stable": HOME_STABLE_DEFAULT,
+    # bought stable-care days; the client keeps one counter on MyStable (GetDaysOfCareLeft)
+    "care_days": 0,
+    # CollectItem progress from message 61: {collect item id: value}
+    "collectables": {},
+    # quest ids whose overnight lock was bought with item 1372 BuySleepOver
+    "overnight_unlocked": [],
+    # race best times: {competition id: {"time": seconds, "day": "YYYY-MM-DD", "week": "YYYY-Www", "month": "YYYY-MM"}}
+    "race_times": {},
+    # salon makeup object name, e.g. Makeup_01; login has no makeup clothes slot
+    "makeup": "",
+    "heure_jeu": None,
+    "sections": {},
+}
+
+# Re-entrant lock: every UDP message handler and every HTTP save endpoint runs under it, so a
+# movement packet (every ~0.5 s) can never write an older copy of the save over a quest/shop/
+# discovery change.
+state_lock = threading.RLock()
+# Set while joueur.json exists but cannot be read (broken JSON, hand-edit mistake, encoding).
+# While it is set nothing is written to the save file: a broken save must never be silently
+# replaced by a fresh default character.
+save_read_error: str | None = None
+clients: dict[tuple[str, int], dict] = {}
+udp_sock: socket.socket | None = None
+server_seq = 0
+save_cache = None
+pending_horse = None
+
+
+def log(line: str) -> None:
+    stamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    text = f"[{stamp}] {line}"
+    print(text, flush=True)
+    with LOG_PATH.open("a", encoding="utf-8") as fh:
+        fh.write(text + "\n")
+
+
+def load_save() -> dict:
+    global save_cache, save_read_error
+    if SAVE_PATH.exists():
+        try:
+            data = json.loads(SAVE_PATH.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("save root is not a JSON object")
+            save_cache = data
+            for key, value in DEFAULT_SAVE.items():
+                save_cache.setdefault(key, json.loads(json.dumps(value)))
+            _normalize_save(save_cache)
+            if save_read_error is not None:
+                log("save is readable again - saving enabled")
+                save_read_error = None
+            return save_cache
+        except Exception as exc:
+            msg = f"save load failed: {exc}"
+            if save_read_error != msg:
+                log(
+                    msg + " - joueur.json is left untouched and saving is DISABLED until the file "
+                    "is fixed (stop the server, repair or restore joueur.json, then start again)"
+                )
+            save_read_error = msg
+            fresh = json.loads(json.dumps(DEFAULT_SAVE))
+            _normalize_save(fresh)
+            save_cache = fresh
+            return save_cache
+    # file does not exist yet -> brand new character
+    save_read_error = None
+    save_cache = json.loads(json.dumps(DEFAULT_SAVE))
+    _normalize_save(save_cache)
+    write_save(save_cache)
+    return save_cache
+
+
+def write_save(data: dict) -> None:
+    if save_read_error is not None:
+        # the save file exists but could not be read: never overwrite it with a fresh/default state
+        return
+    tmp = SAVE_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.replace(SAVE_PATH)
+
+
+def _load_json_dict(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:
+        log(f"{path.name} load failed: {exc}")
+        return {}
+
+
+def load_item_data() -> None:
+    """Load the optional data tables extracted from the game files."""
+    global OBJECT_NAMES, OBJECT_NAMES_SET, PRICES, QUESTS, SALE_HORSES, LOCATIONS, ACHIEVEMENTS
+    OBJECT_NAMES = {int(k): str(v) for k, v in _load_json_dict(OBJECT_NAMES_PATH).items()}
+    OBJECT_NAMES_SET = set(OBJECT_NAMES.values())
+    OBJECT_IDS.update({name: number for number, name in reversed(OBJECT_NAMES.items())})
+    PRICES = {}
+    for k, v in _load_json_dict(PRICES_PATH).items():
+        try:
+            PRICES[int(k)] = v
+        except (TypeError, ValueError):
+            continue
+    QUESTS = {}
+    for k, v in _load_json_dict(QUESTS_PATH).items():
+        try:
+            QUESTS[int(k)] = v
+        except (TypeError, ValueError):
+            continue
+    SALE_HORSES = _load_json_dict(SALE_HORSES_PATH)
+    LOCATIONS = {}
+    for k, v in _load_json_dict(LOCATIONS_PATH).items():
+        try:
+            LOCATIONS[int(k)] = str(v)
+        except (TypeError, ValueError):
+            continue
+    ACHIEVEMENTS = {}
+    for k, v in _load_json_dict(ACHIEVEMENTS_PATH).items():
+        try:
+            ACHIEVEMENTS[int(k)] = str(v)
+        except (TypeError, ValueError):
+            continue
+    COMPETITION_IDS.update(int(k) for k in _load_json_dict(ROOT / f"competitions_{LISTS}.json"))
+    log(
+        f"item data: {len(OBJECT_NAMES)} objects, {len(PRICES)} prices, {len(QUESTS)} quests, "
+        f"{len(SALE_HORSES)} horse sales, {len(LOCATIONS)} locations, {len(ACHIEVEMENTS)} achievements"
+    )
+
+
+def _award_discovery_achievements(save: dict) -> list:
+    """Unlock the location-discovery achievements for all locations in the save's discovered list.
+    Returns the list of newly added achievement ids."""
+    achievements = save.get("achievements")
+    if not isinstance(achievements, list):
+        achievements = save["achievements"] = []
+    have = {int(a.get("id") or 0) for a in achievements if isinstance(a, dict)}
+    known = set(ACHIEVEMENTS) if ACHIEVEMENTS else set(DISCOVERY_ACHIEVEMENTS.values())
+    awarded = []
+    for entry in save.get("discovered") or []:
+        if not isinstance(entry, dict):
+            continue
+        ach = DISCOVERY_ACHIEVEMENTS.get(int(entry.get("id") or 0))
+        if ach and ach not in have and ach in known:
+            achievements.append({"id": ach, "value": 1})
+            have.add(ach)
+            awarded.append(ach)
+    return awarded
+
+
+def _valid_clothes_name(name: str, index: int) -> str:
+    name = str(name or "")
+    if OBJECT_NAMES_SET and name and name not in OBJECT_NAMES_SET:
+        return RIDER_DEFAULT[index] if index < len(RIDER_DEFAULT) else ""
+    return name
+
+
+def _normalize_save(save: dict) -> None:
+    """Bring older saves to the current layout (in memory; written on next save)."""
+    inv = save.get("inventory")
+    norm_inv = []
+    if isinstance(inv, list):
+        for item in inv:
+            item_id, kind, variant, qty = _inv_entry(item)
+            if item_id or qty:
+                norm_inv.append([item_id, kind, variant, qty])
+    save["inventory"] = norm_inv
+    if not isinstance(save.get("equipment_ids"), dict):
+        save["equipment_ids"] = {}
+    if not isinstance(save.get("reputations"), list):
+        reps = save.get("reputations")
+        if isinstance(reps, dict):
+            rep_list = []
+            for faction, points in reps.items():
+                try:
+                    points = int(points)
+                except (TypeError, ValueError):
+                    continue
+                rep_list.append({"faction": int(faction), "points": points, "level": rep_level(points)})
+            save["reputations"] = rep_list
+        else:
+            save["reputations"] = []
+    home = save.get("home_stable")
+    try:
+        home = int(home or 0)
+    except (TypeError, ValueError):
+        home = 0
+    if LOCATIONS:
+        if home not in LOCATIONS:  # 0 or an unknown/old id -> default Moorland Stables
+            home = HOME_STABLE_DEFAULT if HOME_STABLE_DEFAULT in LOCATIONS else 0
+    elif not home:
+        home = int(save.get("ecurie") or 0) or HOME_STABLE_DEFAULT
+    save["home_stable"] = home
+    save["ecurie"] = home  # both fields always carry the same home stable id
+    disc = save.get("discovered")
+    norm_disc = []
+    if isinstance(disc, list):
+        for entry in disc:
+            if isinstance(entry, dict):
+                try:
+                    loc_id = int(entry.get("id") or 0)
+                except (TypeError, ValueError):
+                    continue
+                state = int(entry.get("state") or 1)
+                extra = int(entry.get("extra") or 0)
+            else:
+                try:
+                    loc_id = int(entry)
+                except (TypeError, ValueError):
+                    continue
+                state, extra = 1, 0
+            if loc_id and (not LOCATIONS or loc_id in LOCATIONS):
+                norm_disc.append({"id": loc_id, "state": state, "extra": extra})
+    save["discovered"] = norm_disc
+    ach = save.get("achievements")
+    norm_ach = []
+    if isinstance(ach, list):
+        for entry in ach:
+            try:
+                if isinstance(entry, dict):
+                    ach_id, ach_val = int(entry.get("id") or 0), int(entry.get("value") or 1)
+                else:
+                    ach_id, ach_val = int(entry), 1
+            except (TypeError, ValueError):
+                continue
+            if ach_id and (not ACHIEVEMENTS or ach_id in ACHIEVEMENTS) and all(x["id"] != ach_id for x in norm_ach):
+                norm_ach.append({"id": ach_id, "value": max(1, min(65535, ach_val))})
+    save["achievements"] = norm_ach
+    _award_discovery_achievements(save)
+    horses = save.get("horses")
+    if not isinstance(horses, list) or not horses:
+        horses = json.loads(json.dumps(DEFAULT_SAVE["horses"]))
+        save["horses"] = horses
+    for horse in horses:
+        eq = horse.get("equipment")
+        if not isinstance(eq, list):
+            eq = horse.get("items")
+        if not isinstance(eq, list):
+            eq = list(HORSE_DEFAULT_EQUIPMENT)
+        eq = [str(n or "") for n in eq][:13]
+        while len(eq) < 13:
+            eq.append("")
+        horse["equipment"] = eq
+        if not isinstance(horse.get("equipment_ids"), dict):
+            horse["equipment_ids"] = {}
+        if "sale_id" not in horse:
+            horse["sale_id"] = int(horse.get("sale") or 0)
+        horse.pop("items", None)
+        # horse level always follows horse xp (50 * n * (n - 1))
+        try:
+            hxp = max(0, int(horse.get("xp") or 0))
+        except (TypeError, ValueError):
+            hxp = 0
+        horse["xp"] = hxp
+        horse["level"] = horse_level_for_xp(hxp)
+    assign_stalls(save)
+    # rider level always follows rider xp (XP_TABLE); a hand-edited "level" is corrected on load
+    try:
+        xp = max(0, int(save.get("xp") or 0))
+    except (TypeError, ValueError):
+        xp = 0
+    save["xp"] = xp
+    save["level"] = level_for_xp(xp)
+    try:
+        save["care_days"] = max(0, min(30, int(save.get("care_days") or 0)))
+    except (TypeError, ValueError):
+        save["care_days"] = 0
+    times = save.get("race_times")
+    norm_times = {}
+    if isinstance(times, dict):
+        for key, entry in times.items():
+            try:
+                cid = int(key)
+            except (TypeError, ValueError):
+                continue
+            if cid <= 0 or not isinstance(entry, dict):
+                continue
+            try:
+                best = float(entry.get("time") or 0)
+            except (TypeError, ValueError):
+                continue
+            if best <= 0:
+                continue
+            norm_times[str(cid)] = {
+                "time": best,
+                "day": str(entry.get("day") or ""),
+                "week": str(entry.get("week") or ""),
+                "month": str(entry.get("month") or ""),
+                "day_time": float(entry.get("day_time") or best),
+                "week_time": float(entry.get("week_time") or best),
+                "month_time": float(entry.get("month_time") or best),
+            }
+    save["race_times"] = norm_times
+    makeup = str(save.get("makeup") or "")
+    if makeup and OBJECT_NAMES_SET and makeup not in OBJECT_NAMES_SET:
+        makeup = ""
+    save["makeup"] = makeup
+
+
+def current_horse(save: dict) -> dict:
+    horses = save.get("horses") or DEFAULT_SAVE["horses"]
+    if "horses" not in save or not save["horses"]:
+        save["horses"] = horses = json.loads(json.dumps(DEFAULT_SAVE["horses"]))
+    number = int(save.get("ridden") or horses[0]["number"])
+    horse = next((h for h in horses if int(h["number"]) == number), horses[0])
+    save["ridden"] = int(horse["number"])
+    return horse
+
+
+REP_LEVEL_POINTS = (500, 1500, 3000, 6000)
+TRANSPORT_ITEM = 4873
+APPEARANCE_ITEM = 4870
+REPUTATION_BUY_ITEM = 2188
+SLEEP_OVER_ITEM = 1372
+
+
+def rep_level(points: int) -> int:
+    level = 0
+    for threshold in REP_LEVEL_POINTS:
+        if points >= threshold:
+            level += 1
+    return level
+
+
+def _u32s(body: bytes, count: int) -> list[int] | None:
+    if len(body) < 4 * count:
+        return None
+    return [struct.unpack_from("<I", body, 4 * i)[0] for i in range(count)]
+
+
+def _known_location(loc_id: int) -> bool:
+    return bool(loc_id) and (not LOCATIONS or loc_id in LOCATIONS)
+
+
+def _rep_entry(save: dict, faction: int) -> dict:
+    reps = save.setdefault("reputations", [])
+    if not isinstance(reps, list):
+        reps = save["reputations"] = []
+    entry = next((r for r in reps if isinstance(r, dict) and int(r.get("faction") or 0) == faction), None)
+    if entry is None:
+        entry = {"faction": faction, "points": 0, "level": 0}
+        reps.append(entry)
+    return entry
+
+
+def _rep_list(save: dict) -> list:
+    reps = save.get("reputations")
+    if not isinstance(reps, list):
+        _normalize_save(save)
+        reps = save.get("reputations") or []
+    return [r for r in reps if isinstance(r, dict)]
+
+
+def valid_factions() -> set:
+    """Faction ids that exist in the 2015 game (every faction used by a quest reward).
+    Unknown faction ids in message 23 shift the client's reader and crash the game, so only
+    these are ever sent."""
+    return {
+        int(q.get("faction") or 0)
+        for q in QUESTS.values()
+        if isinstance(q, dict) and int(q.get("faction") or 0) > 0
+    }
+
+
+def xp_bounds(level: int) -> tuple[int, int]:
+    level = max(1, min(level, MAX_LEVEL))
+    return XP_TABLE[level], XP_TABLE[level + 1]
+
+
+def horse_xp_for_level(level: int) -> int:
+    return 50 * level * (level - 1)
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000) & 0xFFFFFFFF
+
+
+def clean_name(value) -> str:
+    text = "".join(ch for ch in str(value) if ch.isprintable()).strip()
+    return text[:32]
+
+
+def player_summary(save: dict) -> dict:
+    first = save.get("first_name") or ""
+    last = save.get("last_name") or ""
+    return {
+        "first_name": first,
+        "last_name": last,
+        "name": f"{first} {last}".strip(),
+        "star_coins": int(save.get("star_coins") or 0),
+        "shillings": int(save.get("shillings") or 0),
+        "level": int(save.get("level") or 1),
+        "xp": int(save.get("xp") or 0),
+        "position": _sane_position(save.get("position")),
+        "horse_position": _sane_position(save.get("horse_position")),
+    }
+
+
+def apply_player_update(data: dict) -> dict:
+    """Edit the save file in place. Takes effect the next time the game logs in."""
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+    with state_lock:
+        save = load_save()
+        if "name" in data and "first_name" not in data and "last_name" not in data:
+            parts = clean_name(data["name"]).split(None, 1)
+            data = dict(data)
+            data["first_name"] = parts[0] if parts else ""
+            data["last_name"] = parts[1] if len(parts) > 1 else ""
+        if "first_name" in data:
+            save["first_name"] = clean_name(data["first_name"]) or "Rider"
+        if "last_name" in data:
+            save["last_name"] = clean_name(data["last_name"])
+        save["name"] = f"{save.get('first_name') or 'Rider'} {save.get('last_name') or ''}".strip()
+        if "star_coins" in data:
+            save["star_coins"] = max(0, int(data["star_coins"]))
+        if "star_coins_delta" in data:
+            save["star_coins"] = max(0, int(save.get("star_coins") or 0) + int(data["star_coins_delta"]))
+        if "shillings" in data:
+            save["shillings"] = max(0, int(data["shillings"]))
+        if "shillings_delta" in data:
+            save["shillings"] = max(0, int(save.get("shillings") or 0) + int(data["shillings_delta"]))
+        write_save(save)
+        return save
+
+
+def coat_number(coat: str) -> str | None:
+    """The number in Horse6Body_Arabian2 or GH38_Body_01, empty for HorseBody_1."""
+    found = re.match(r"(?:Horse|GH)(\d*)_?Body", coat)
+    return found and found[1]
+
+
+def offer_for(coat: str) -> str | None:
+    """The offer with this coat, else the one with the most similar name of the same race or its body."""
+    best, most, race = None, 0, coat_number(coat)
+    for sale, offer in SALE_HORSES.items():
+        sold = (offer.get("objets") or {}).get("12") or ""
+        if sold == coat:
+            return sale
+        same = len(os.path.commonprefix([sold, coat])) if race is not None and coat_number(sold) == race else 0
+        if race and str(offer.get("body")).lower() == f"fo_ghorse{race}_keypose":
+            same += 1
+        if same > most:
+            best, most = sale, same
+    return best
+
+
+def set_breed(horse: dict, coat: str) -> None:
+    """The client takes the body from the shop offer of the horse, so a coat of another breed needs another offer."""
+    offer = offer_for(coat)
+    if offer is None:
+        raise ValueError(f"no horse for the coat {coat!r}")
+    now = SALE_HORSES.get(str(horse.get("sale_id") or 0)) or {}
+    if now.get("body") != SALE_HORSES[offer].get("body"):
+        horse["sale_id"] = int(offer)
+
+
+def apply_look_update(data: dict) -> dict:
+    """Clothes and horse equipment from the launcher.
+
+    {"clothes": {slot: object name}, "horses": {horse number: {slot: object name}}}, only the slots
+    that change. Everything is checked first, so the save gets all of it or nothing.
+    """
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+
+    def checked(slots, count: int) -> dict[int, str]:
+        if not isinstance(slots, dict):
+            raise ValueError("expected slots")
+        result = {}
+        for slot, name in slots.items():
+            slot = int(slot)
+            if not 0 <= slot < count or not isinstance(name, str):
+                raise ValueError(f"bad slot {slot}")
+            if name and name not in OBJECT_NAMES_SET:
+                raise ValueError(f"unknown object {name!r}")
+            result[slot] = name
+        return result
+
+    clothes = checked(data.get("clothes") or {}, 9)
+    horses = {int(number): checked(slots, 13) for number, slots in (data.get("horses") or {}).items()}
+    # A face, hair, eyes, top and trousers, or a coat and a mane, cannot be missing.
+    if any(not clothes[slot] for slot in range(8) if slot in clothes):
+        raise ValueError("empty clothes slot")
+    if any(slot in slots and not slots[slot] for slots in horses.values() for slot in (11, 12)):
+        raise ValueError("a horse needs a coat and a mane")
+    ids = {name: item for item, name in OBJECT_NAMES.items()}
+    game_slots = {index: slot for slot, index in RIDER_SLOTS.items()}
+
+    def remember(kept: dict, slot: int, name: str) -> None:
+        # The client gets the worn item back into the bag by this id when it is swapped in the game.
+        kept.pop(str(slot), None)
+        if name and not name.startswith("No") and name in ids:
+            kept[str(slot)] = ids[name]
+
+    with state_lock:
+        save = load_save()
+        known = {int(horse.get("number") or 0): horse for horse in save["horses"]}
+        if not set(horses) <= set(known):
+            raise ValueError("unknown horse")
+        for number, slots in horses.items():
+            if 12 in slots:
+                set_breed(known[number], slots[12])
+        worn = list(save.get("clothes") or RIDER_DEFAULT)[:9]
+        worn += [""] * (9 - len(worn))
+        for index, name in clothes.items():
+            worn[index] = name
+            if index in game_slots:
+                remember(save["equipment_ids"], game_slots[index], name)
+        save["clothes"] = worn
+        for number, slots in horses.items():
+            for slot, name in slots.items():
+                known[number]["equipment"][slot] = name
+                if slot < 11:
+                    remember(known[number]["equipment_ids"], slot, name)
+        write_save(save)
+        return save
+
+
+POSITION_EPSILON = 0.05
+
+
+def _sane_position(values) -> list[float] | None:
+    """Validate a saved/wire xyz position; rejects NaN, zeros and wild values."""
+    if not isinstance(values, (list, tuple)) or len(values) != 3:
+        return None
+    try:
+        x, y, z = (float(v) for v in values)
+    except (TypeError, ValueError):
+        return None
+    if not all(math.isfinite(v) for v in (x, y, z)):
+        return None
+    if abs(x) > 100000 or abs(y) > 10000 or abs(z) > 100000:
+        return None
+    if x == 0 and y == 0 and z == 0:
+        return None
+    return [round(x, 4), round(y, 4), round(z, 4)]
+
+
+def saved_position(save: dict, key: str, fallback: tuple[float, float, float]) -> tuple[float, float, float]:
+    pos = _sane_position(save.get(key))
+    return (pos[0], pos[1], pos[2]) if pos else fallback
+
+
+def positions_differ(old, new: list[float], eps: float = POSITION_EPSILON) -> bool:
+    old_pos = _sane_position(old)
+    if old_pos is None:
+        return True
+    return any(abs(a - b) > eps for a, b in zip(old_pos, new))
+
+
+def parse_move(body: bytes) -> tuple[list[float] | None, list[float] | None]:
+    """Extract rider (and horse) positions from a client type-24 movement packet.
+
+    29-byte form (43 08 ..): mounted, one xyz triple at offset 3 (rider + horse).
+    49-byte form (43 ..): dismounted, rider xyz at offset 2 and the parked horse
+    xyz at offset 23. 2016.02.18 sends 2 more bytes at the end of both,
+    2017.10.25 another 24.
+    """
+    if not body or body[0] != 0x43:
+        return None, None
+    if len(body) in (29, 31, 55):
+        pos = _sane_position(struct.unpack_from("<fff", body, 3))
+        return pos, pos
+    if len(body) in (49, 51, 75):
+        rider = _sane_position(struct.unpack_from("<fff", body, 2))
+        horse = _sane_position(struct.unpack_from("<fff", body, 23))
+        return rider, horse or rider
+    return None, None
+
+
+in_world = False  # the client moves only after the world is loaded; the F8 menu waits for it
+
+
+def handle_move(addr, client, body: bytes) -> None:
+    """Persist the player/horse position from periodic type-24 movement updates."""
+    global in_world
+    in_world = True
+    rider, horse = parse_move(body)
+    if rider is None:
+        return
+    with state_lock:
+        save = load_save()
+        changed = False
+        if positions_differ(save.get("position"), rider):
+            save["position"] = rider
+            changed = True
+        if horse is not None and positions_differ(save.get("horse_position"), horse):
+            save["horse_position"] = horse
+            changed = True
+        if changed:
+            write_save(save)
+
+
+def network_day() -> tuple[int, int]:
+    """Day of week and day of month for message 23.
+
+    Login 0x5e893d turns each value into one bit, 1 << (value - 1), and stores it
+    as the quest-manager mask. GetNetworkDayOfWeek returns the raw value.
+    Scripts compare 1..7. Fort Pinta opens the disco on 5 and 6, so 1 is Monday.
+    """
+    now = datetime.now()
+    return now.isoweekday(), now.day
+
+
+def game_hour(save: dict) -> tuple[int, int, int]:
+    if save.get("heure_jeu") is None:
+        now = datetime.now()
+        return now.hour, now.minute, now.second
+    hour = int(save["heure_jeu"]) % 24
+    return hour, 0, 0
+
+
+def clock_seconds(save: dict) -> int:
+    """Today at the game's time of day, as seconds since 1970 (the client reads it as UTC)."""
+    hour, minute, second = game_hour(save)
+    return int(datetime.now().replace(hour=hour, minute=minute, second=second, tzinfo=timezone.utc).timestamp())
+
+
+def assign_stalls(save: dict) -> None:
+    """Give every horse that is not ridden its own box (StableHorsePosition<n>, n >= 1).
+
+    The client places a stable horse only if that object exists; box 0 does not, so a horse
+    with 0 is missing from the stable and from "My Horses". The ridden horse has 0.
+    """
+    horses = save.get("horses") or []
+    ridden = int(save.get("ridden") or 1)
+    used: set[int] = set()
+    waiting = []
+    for horse in horses:
+        if int(horse["number"]) == ridden:
+            horse["stall"] = 0
+            continue
+        stall = int(horse.get("stall") or 0)
+        if 0 < stall <= 255 and stall not in used:
+            used.add(stall)
+        else:
+            waiting.append(horse)
+    free = 1
+    for horse in waiting:
+        while free in used:
+            free += 1
+        horse["stall"] = free
+        used.add(free)
+
+
+def write_horse_2017(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None:
+    """Since 2017.02.13 (reader 0x429200): the items are ids in the order of the slots."""
+    w.u8(1)  # 1 = the long form with the part after the breed
+    w.u32(int(horse["number"]))
+    w.string(horse.get("name") or "Star")
+    w.u32(int(horse.get("xp") or 0))
+    w.u32(int(horse.get("level") or 1))
+    for v in pos:
+        w.f32(v)
+    for v in ROT:
+        w.u16(v)
+    items = list(horse.get("equipment") or horse.get("items") or HORSE_DEFAULT_EQUIPMENT) + [""] * 13
+    for name in items[:13]:
+        w.u32(OBJECT_IDS.get(str(name or ""), 0))
+    w.u8(7)
+    w.u8(0x0F)
+    w.u32(int(horse.get("sale_id") or horse.get("sale") or 0))
+    w.u8(0)
+    w.u8(0)
+    w.u8(int(horse.get("stall") or 0))
+    # strength, discipline, swiftness, agility, endurance; only one byte each here
+    for value in (list(horse.get("stats") or []) + [0] * 5)[:5]:
+        w.u8(max(0, min(255, int(value))))
+    for _ in range(6):
+        w.u32(0)
+    w.u8(0)
+
+
+def write_horse_2017_10(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None:
+    """Since 2017.10.25 (reader 0x434EF0, then 0x434E00)."""
+    w.u8(1)  # 1 = the long form
+    w.u32(int(horse["number"]))
+    w.string(horse.get("name") or "Star")
+    w.u32(int(horse.get("xp") or 0))
+    w.u32(int(horse.get("level") or 1))
+    for v in pos:
+        w.f32(v)
+    for v in ROT:
+        w.u16(v)
+    items = list(horse.get("equipment") or horse.get("items") or HORSE_DEFAULT_EQUIPMENT) + [""] * 13
+    for name in items[:13]:
+        w.u32(OBJECT_IDS.get(str(name or ""), 0))
+    for _ in range(13):
+        w.u32(0)  # one more value per slot
+    w.u8(7)
+    w.u8(0x0F)
+    w.u32(int(horse.get("sale_id") or horse.get("sale") or 0))
+    w.u8(0)
+    for _ in range(6):
+        w.u32(0)
+    w.u8(0)
+    w.u8(int(horse.get("stall") or 0))
+    for value in (list(horse.get("stats") or []) + [0] * 5)[:5]:
+        w.u8(max(0, min(255, int(value))))
+    for _ in range(6):
+        w.u32(0)
+    w.u8(0)
+
+
+def write_horse(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None:
+    if VERSION >= 201710:
+        write_horse_2017_10(w, horse, pos)
+        return
+    if VERSION >= 201702:
+        write_horse_2017(w, horse, pos)
+        return
+    w.u8(0)
+    w.u8(int(horse.get("stall") or 0))  # client horse field +80: stable box number
+    for _ in range(5):
+        w.u8(0)
+    # strength, discipline, swiftness, agility, endurance, then two unknown fields
+    for value in (list(horse.get("stats") or []) + [0] * 7)[:7]:
+        w.u32(int(value))
+    w.u32(int(horse["number"]))
+    w.string(horse.get("name") or "Star")
+    w.u32(int(horse.get("xp") or 0))
+    w.u32(int(horse.get("level") or 1))
+    for v in pos:
+        w.f32(v)
+    for v in ROT:
+        w.u16(v)
+    items = list(horse.get("equipment") or horse.get("items") or HORSE_DEFAULT_EQUIPMENT)
+    while len(items) < 13:
+        items.append("")
+    for name in (items[slot] for slot in HORSE_WIRE):
+        name = str(name or "")
+        if OBJECT_NAMES_SET and name and name not in OBJECT_NAMES_SET:
+            name = ""
+        w.string(name)
+    w.u8(7)
+    w.u8(0x0F)
+    w.u32(int(horse.get("sale_id") or horse.get("sale") or 0))
+
+
+CLUB_ID = 1
+CLUB_TEXT_FIELDS = 9  # text boxes of the club window; 0 = message, 1 = rules (assumed), rest calendar days
+
+
+def read_utf8(r: Reader) -> str:
+    return r.string().encode("latin-1").decode("utf-8", errors="replace")
+
+
+def write_utf8(w: Writer, text: str) -> None:
+    raw = str(text).encode("utf-8")
+    w.u32(len(raw))
+    w.raw(raw)
+
+
+def write_club(w: Writer, save: dict) -> None:
+    """Club object, client reader 0x453790."""
+    club = save["club"]
+    w.u32(USER_ID)  # owner
+    write_utf8(w, club.get("name") or "")
+    texts = list(club.get("texts") or [])
+    for i in range(CLUB_TEXT_FIELDS):
+        write_utf8(w, texts[i] if i < len(texts) else "")
+    w.u32(0)
+    w.u32(0)
+    w.u32(1)  # member count: only the local player
+    w.u32(USER_ID)
+    write_utf8(w, f"{save.get('first_name') or 'Rider'} {save.get('last_name') or 'Moorland'}")
+    w.u32(0)  # rank
+    w.u8(1)  # online
+
+
+def handle_club(addr, client, typ: int, body: bytes) -> None:
+    save = load_save()
+    r = Reader(body)
+    w = Writer()
+    if typ == 105:  # validate name
+        w.u32(1 if read_utf8(r).strip() else 0)
+    elif typ == 107:  # create: name, message, rules
+        name = read_utf8(r).strip()
+        texts = [read_utf8(r), read_utf8(r)] + [""] * (CLUB_TEXT_FIELDS - 2)
+        if not name:
+            w.u32(2)  # CLUB_NAME_TAKEN
+        else:
+            save["club"] = {"name": name, "texts": texts}
+            write_save(save)
+            w.u32(0)
+            w.u32(CLUB_ID)
+            write_club(w, save)
+            log(f"club created {name!r}")
+    elif typ == 109:  # edit one text box: club id, field, text
+        r.u32()
+        field = r.u32()
+        text = read_utf8(r)
+        if not save.get("club") or field >= CLUB_TEXT_FIELDS:
+            return
+        texts = list(save["club"].get("texts") or [])
+        texts += [""] * (CLUB_TEXT_FIELDS - len(texts))
+        texts[field] = text
+        save["club"]["texts"] = texts
+        write_save(save)
+        for v in (0, CLUB_ID, field):
+            w.u32(v)
+        write_utf8(w, text)
+    else:  # 111: delete
+        save["club"] = None
+        write_save(save)
+        w.u32(0)
+        w.u32(CLUB_ID)
+        log("club deleted")
+    send_msg(addr, client, typ + 1, w.get(), flags=0x01)
+
+
+# Championships. Ids and object names read from the running client (ChampionshipManager children).
+# Weekly "notification" times come from the description texts in Data/Manager.pxo; that the race
+# starts 30 minutes after the notification is inferred from the client's 30-minute countdown event.
+CHAMPIONSHIP_LEAD = 1800
+CHAMPIONSHIP_WEEK = {  # id: {weekday (0 = Monday): notification times}
+    1: "0:1630,1830 1:1630 2:1630,1830 3:1630,1830 4:1630 5:1630,1830 6:1630",  # Moorland
+    2: "0:1830 1:1630,1830 2:1645,1830 4:1630,1830 5:1830 6:1630,1830",  # Golden Leaf
+    3: "0:1430 1:1430 2:1530 4:1430,2030 5:1930 6:1130",  # Firgrove
+    4: "3:1530 4:1930 5:1130,2030",  # Valedale
+    5: "0:1630 1:1830 2:1630 3:1830 4:1830 5:1430,1630 6:1430,1830",  # Fort Pinta
+    6: "0:1645 1:1645 2:1745 3:1645,1745 4:1645,1745 5:1445,1745,1845 6:1445,1545,1745,1845",  # Jorvik Stable
+    8: "0:1545 2:1945 4:1615 5:1315,1945 6:1315,1945",  # Silverglade (7, Pony, has no times)
+}
+champ = {"peer": None, "forced": {}, "runs": {}}
+
+
+def championship_starts(now: float) -> dict[int, float]:
+    """Championships whose 30-minute countdown is running: id -> start time (epoch seconds)."""
+    today = datetime.fromtimestamp(now)
+    midnight = today.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    active = {}
+    for cid, week in CHAMPIONSHIP_WEEK.items():
+        for day in week.split():
+            weekday, times = day.split(":")
+            if int(weekday) != today.weekday():
+                continue
+            for hhmm in times.split(","):
+                start = midnight + int(hhmm[:2]) * 3600 + int(hhmm[2:]) * 60 + CHAMPIONSHIP_LEAD
+                if start - CHAMPIONSHIP_LEAD <= now <= start + 30:
+                    active[cid] = start
+    for cid, start in list(champ["forced"].items()):
+        if now > start + 30:
+            del champ["forced"][cid]
+        else:
+            active[cid] = start
+    return active
+
+
+def championship_run(cid: int, start: float) -> dict:
+    run = champ["runs"].get(cid)
+    if run is None or run["start"] != start:
+        run = champ["runs"][cid] = {"start": start, "announced": False, "near": False,
+                                    "joined": False, "started": False}
+    return run
+
+
+def send_champ(typ: int, cid: int, extra: bytes = b"") -> None:
+    if champ["peer"]:
+        addr, client = champ["peer"]
+        send_msg(addr, client, typ, struct.pack("<I", cid) + extra, flags=0x01)
+        log(f"championship {cid}: sent {typ}")
+
+
+def send_countdown(cid: int, left: float) -> None:
+    send_champ(147, cid, struct.pack("<ff", CHAMPIONSHIP_LEAD, max(0.0, left)))
+
+
+def send_championship_start(cid: int) -> None:
+    """The client drops the start signal (152) unless it has a competition group, so send one first."""
+    if not champ["peer"]:
+        return
+    addr, client = champ["peer"]
+    save = load_save()
+    w = Writer()
+    w.u32(0)  # result: ok (message 88, client handler 0x5E2BA0)
+    w.u32(1)  # group id
+    w.u32(USER_ID)  # group object, client reader 0x452DF0: leader
+    write_utf8(w, "Championat")
+    w.u32(0)
+    w.u32(0)
+    w.u32(0)  # start slot: the client counts down slot * 15 + 3 seconds
+    w.u32(0)
+    w.u32(1)  # members
+    w.u32(USER_ID)
+    write_utf8(w, f"{save.get('first_name') or 'Rider'} {save.get('last_name') or 'Moorland'}")
+    w.u32(int(save.get("level") or 1))
+    send_msg(addr, client, 88, w.get(), flags=0x01)
+    send_champ(152, cid)
+
+
+def send_championship_go(cid: int) -> None:
+    """Message 153 starts the course; its value is taken to be the random seed of the run."""
+    send_champ(153, cid, struct.pack("<I", random.randint(1, 0x7FFFFFFF)))
+
+
+def championship_tick(now: float) -> None:
+    if not champ["peer"]:
+        return
+    for cid, start in championship_starts(now).items():
+        run = championship_run(cid, start)
+        left = start - now
+        if left > 0 and (not run["announced"] or (left <= 300 and not run["near"])):
+            run["announced"] = True
+            run["near"] = left <= 300
+            send_countdown(cid, left)
+        elif left <= -10 and run["joined"] and not run["started"]:
+            run["started"] = True
+            send_championship_start(cid)
+        elif left <= -16 and run["started"] and not run.get("gone"):
+            run["gone"] = True
+            send_championship_go(cid)
+
+
+def championship_loop() -> None:
+    while True:
+        time.sleep(1)
+        with state_lock:
+            try:
+                championship_tick(time.time())
+            except Exception as exc:
+                log(f"championship tick failed: {exc!r}")
+
+
+def handle_championship(typ: int, body: bytes) -> None:
+    """148 sign up, 150 leave, 154 ask for the countdown; all carry the championship id."""
+    if len(body) < 4:
+        return
+    cid = struct.unpack_from("<I", body, 0)[0]
+    now = time.time()
+    start = championship_starts(now).get(cid)
+    if typ == 154:
+        if start and start > now:
+            championship_run(cid, start)["announced"] = True
+            send_countdown(cid, start - now)
+    elif typ == 148:
+        if start and start > now:
+            championship_run(cid, start)["joined"] = True
+            send_champ(149, cid, struct.pack("<I", 0))  # joined
+        else:
+            send_champ(149, cid, struct.pack("<I", 3))  # already started
+    else:
+        if cid in champ["runs"]:
+            champ["runs"][cid]["joined"] = False
+        send_champ(151, cid)
+
+
+def write_player(w: Writer, save: dict) -> None:
+    w.u16(1)
+    w.u8(0)
+    access = int(save.get("access_level", ACCESS_LEVEL))
+    w.u8(access)
+    w.u8(access)
+    w.u8(0)
+    w.u32(0)
+    w.u32(0)
+    w.u8(1)
+    w.u32(USER_ID)
+    w.string(save.get("first_name") or "Rider")
+    w.string(save.get("last_name") or "Moorland")
+    level = int(save.get("level") or 1)
+    xp = int(save.get("xp") or 0)
+    xp_start, xp_next = xp_bounds(level)
+    for v in (xp, level, 0, 0, 0, 0, 0, xp_start, xp_next):
+        w.u32(v)
+    if VERSION >= 201702:
+        w.u32(0)  # new in 2017.02.13 (reader 0x4C3260)
+    if VERSION >= 201602:
+        w.string("")  # since 2016.02.18 (reader 0x5F6190); the client keeps it next to the last access byte
+    w.u32(USER_ID)
+    hour, minute, second = game_hour(save)
+    for v in (
+        int(save.get("shillings") or 0),
+        int(save.get("star_coins") or 0),
+        now_ms(),
+        hour,
+        minute,
+        second,
+        0,
+        *network_day(),
+        0,
+        CONTENT_VERSION,
+    ):
+        w.u32(v)
+    clothes = list(save.get("clothes") or RIDER_DEFAULT)
+    while len(clothes) < 9:
+        clothes.append("")
+    for index, name in enumerate(clothes[:9]):
+        w.string(_valid_clothes_name(name, index))
+    # Rider gets the saved rider position; the active horse gets the saved horse position
+    # (after dismounting the parked horse has its own position, which survives a relog this way).
+    login_pos = saved_position(save, "position", SPAWN)
+    horse_pos = saved_position(save, "horse_position", login_pos)
+    w.u8(0)
+    for v in login_pos:
+        w.f32(v)
+    for v in ROT:
+        w.u16(v)
+    w.u16(0)
+    horses = save.get("horses") or DEFAULT_SAVE["horses"]
+    ridden_no = int(save.get("ridden") or horses[0]["number"])
+    ridden = next((h for h in horses if int(h["number"]) == ridden_no), horses[0])
+    write_horse(w, ridden, horse_pos)
+
+
+def write_player_2017_10(w: Writer, save: dict) -> None:
+    """The part before the lists since 2017.10.25 (reader 0x490C60, then 0x502DE0)."""
+    access = int(save.get("access_level", ACCESS_LEVEL))
+    level = int(save.get("level") or 1)
+    login_pos = saved_position(save, "position", SPAWN)
+    horses = save.get("horses") or DEFAULT_SAVE["horses"]
+    ridden_no = int(save.get("ridden") or horses[0]["number"])
+    ridden = next((h for h in horses if int(h["number"]) == ridden_no), horses[0])
+    w.u8(1)  # the local player
+    w.u16(1)
+    w.u32(0)
+    w.u32(0)
+    w.u8(0)
+    w.u8(access)
+    w.u8(access)
+    w.u8(0)
+    w.string("")
+    w.u32(USER_ID)
+    w.string(save.get("first_name") or "Rider")
+    w.string(save.get("last_name") or "Moorland")
+    for v in (int(save.get("xp") or 0), level, 0, 0, 0, 0, 0, *xp_bounds(level), 0, USER_ID,
+              int(save.get("shillings") or 0), int(save.get("star_coins") or 0), 0):
+        w.u32(v)
+    clothes = list(save.get("clothes") or RIDER_DEFAULT) + [""] * 9
+    for index, name in enumerate(clothes[:9]):
+        w.string(_valid_clothes_name(name, index))
+    w.u8(0)
+    for v in login_pos:
+        w.f32(v)
+    for v in ROT:
+        w.u16(v)
+    w.u16(0)
+    w.u32(int(ridden["number"]))
+    w.u32(CLUB_ID if save.get("club") else 0)
+    w.string("")  # name of the main horse
+    if VERSION >= 201809:
+        w.u32(0)
+    write_horse(w, ridden, saved_position(save, "horse_position", login_pos))
+    if VERSION >= 201905:
+        w.u8(0)  # 1 = the chat of clubs goes over another connection
+    w.u32(now_ms())
+    if VERSION >= 201809:  # date and time in seconds instead of hour, minute, second
+        w.raw(struct.pack("<q", clock_seconds(save)))
+    else:
+        for v in game_hour(save):
+            w.u32(v)
+    for v in (0, *network_day(), CONTENT_VERSION):
+        w.u32(v)
+
+
+def build_player_create(save: dict) -> bytes:
+    w = Writer()
+    if VERSION >= 201710:
+        write_player_2017_10(w, save)
+    else:
+        write_player(w, save)
+    w.string("")
+    # 6 lists read by the game managers: items, achievements, reputations, quests, places, competitions.
+    items = save.get("inventory") or []
+    w.u32(len(items))
+    for item in items:
+        item_id, kind, variant, qty = _inv_entry(item)
+        w.u16(item_id)
+        w.u8(kind)
+        w.u8(variant)
+        w.u16(qty)
+    if VERSION >= 201702:
+        w.u16(0)  # two lists of saved outfits (reader 0x5B7220)
+        w.u16(0)
+    # Achievements (read by CPXAchievementManager): u32 count, then per entry u16 achievement id
+    # (CPXAchievement reader: u16 value). Only known ids are sent.
+    achievements = [
+        a for a in (save.get("achievements") or [])
+        if isinstance(a, dict) and int(a.get("id") or 0) and (not ACHIEVEMENTS or int(a["id"]) in ACHIEVEMENTS)
+    ]
+    if VERSION < 201809:  # later not part of this message
+        w.u32(len(achievements))
+        for a in achievements:
+            w.u16(int(a["id"]) & 0xFFFF)
+            w.u16(max(1, min(65535, int(a.get("value") or 1))) & 0xFFFF)
+    reps = _rep_list(save)
+    known_factions = valid_factions()
+    if known_factions:
+        reps = [r for r in reps if int(r.get("faction") or 0) in known_factions]
+    w.u32(len(reps))
+    for rep in reps:
+        w.u16(int(rep.get("faction") or 0))
+        w.u16(min(65535, int(rep.get("points") or 0)))
+        w.u8(int(rep.get("level") or 0))
+    quests = save.get("quests") or []
+    if QUESTS:
+        # only send quests that exist in the game files (unknown ids can crash the client)
+        quests = [q for q in quests if isinstance(q, dict) and int(q.get("id") or 0) in QUESTS]
+    w.u32(len(quests))
+    overnight = {
+        int(qid)
+        for qid in (save.get("overnight_unlocked") or [])
+        if str(qid).isdigit() or isinstance(qid, int)
+    }
+    for quest in quests:
+        qid = int(quest.get("id") or 0)
+        state = int(quest.get("state") or 0) & 0xFF
+        # Quest serialize 0x7134A0: state 255 becomes state 1 and clears the overnight lock
+        # (this+80, this+81, this+165). Only completed quests that were paid open again.
+        if qid in overnight and state == 5:
+            state = 255
+        if VERSION >= 201710:
+            w.u32(qid)
+        else:
+            w.u16(qid)
+        w.u8(state)
+        w.u8(int(quest.get("data") or 0) & 0xFF)
+        w.u16(int(quest.get("x") or 0) & 0xFFFF)
+    # Places (read by CPXLocationManager): u32 home stable id, u32 count, then per discovered
+    # location: u16 id, u16 state, u32 extra. Unknown ids would crash the client's lookup.
+    home = int(save.get("home_stable") or 0)
+    if LOCATIONS and home not in LOCATIONS:
+        home = HOME_STABLE_DEFAULT if HOME_STABLE_DEFAULT in LOCATIONS else 0
+    w.u32(home)
+    disc = [d for d in (save.get("discovered") or []) if isinstance(d, dict) and int(d.get("id") or 0)
+            and (not LOCATIONS or int(d["id"]) in LOCATIONS)]
+    w.u32(len(disc))
+    for d in disc:
+        w.u16(int(d["id"]) & 0xFFFF)
+        w.u16(int(d.get("state") or 1) & 0xFFFF)
+        w.u32(int(d.get("extra") or 0) & 0xFFFFFFFF)
+    # Competition manager 0x6F3960: u32 count, then per race u16 id and f32 best time.
+    # Lookup 0x6F68C0 has no null check. Live scan after login found every id in COMPETITION_IDS.
+    races = []
+    for key, entry in (save.get("race_times") or {}).items():
+        try:
+            cid = int(key)
+            best = float(entry.get("time") or 0)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if cid in COMPETITION_IDS and best > 0:
+            races.append((cid, best))
+    w.u32(len(races))
+    for cid, best in races:
+        w.u16(cid)
+        w.f32(best)
+    if VERSION >= 201905:
+        w.u32(0)  # one more number per race
+    w.u32(0)  # daily/weekly/monthly board; count 0 skips the second list
+    w.u16(0)  # friend list counts
+    w.u16(0)
+    w.u16(0)
+    # club id (stored on the client), 0 = no club; otherwise the club object follows
+    if VERSION < 201710:  # later the id is part of the player
+        w.u32(CLUB_ID if save.get("club") else 0)
+    if save.get("club"):
+        write_club(w, save)
+    # Player-create 0x5e914e reads this u32 and stores it on MyStable+79 (GetDaysOfCareLeft).
+    w.u32(max(0, min(30, int(save.get("care_days") or 0))))
+    for _ in range(6):
+        w.u32(0)
+    w.zeros(64)
+    return w.get()
+
+
+def send_raw(addr: tuple[str, int], message: bytes, key: tuple[int, int, int, int], client: dict) -> None:
+    client["counter"] = (client.get("counter", 0) + 0x10) & 0xFF
+    packet = pack_packet(message, key, client["counter"], client.get("rounds", 8))
+    assert udp_sock is not None
+    udp_sock.sendto(packet, addr)
+    hdr = parse_header(message)
+    log(
+        f"TX {addr} type={hdr['type'] if hdr else '?'} flags={hdr['flags'] if hdr else '?'} "
+        f"len={len(message)} hex={message.hex()}"
+    )
+
+
+# 2017.10.25 has new numbers for some messages: ours -> its
+TYPES_2017_10 = {17: 25, 18: 17, 20: 18, 21: 19, 22: 27, 23: 22, 24: 23, 25: 24, 26: 28, 28: 21}
+
+
+# 2018.09.19 numbers the messages from 43 on anew: 2017.10.25 -> 2018.09.19. 76 was not used, its place is new.
+TYPES_2018 = {43: 47, 44: 48, 46: 50, 52: 56, 53: 57, 55: 59, 57: 61, 59: 63, 61: 67, 62: 68, 65: 72, 68: 75, 70: 77, 73: 80, 75: 82, 76: 0,
+              77: 86, 79: 88, 81: 92, 82: 93, 84: 95}
+
+
+def their_type(typ: int) -> int:
+    """The number of our (2015) message type in the running version. New ones are 1000 + their number."""
+    if typ >= 1000:
+        return typ - 1000
+    if VERSION >= 201710:
+        typ = TYPES_2017_10.get(typ, typ)
+    if VERSION >= 201809 and typ >= 43:
+        typ = TYPES_2018[typ] if typ in TYPES_2018 else typ + (4 if typ < 62 else 7 if typ < 77 else 9 if typ < 80 else 11 if typ < 85
+                                            else 13 if typ < 136 else 12 if typ < 165 else 14)
+    return typ
+
+
+OUR_TYPES = {their_type(t): t for t in range(255, -1, -1)}
+
+
+def send_msg(addr, client, typ: int, body: bytes, flags: int = 0x01, key=None) -> None:
+    global server_seq
+    typ = their_type(typ)
+    slot = client.get("slot", 0)
+    timer = now_ms()
+    seq = None
+    if flags & 0x01:
+        seq = server_seq
+        server_seq = (server_seq + 1) & 0xFFFFFFFF
+    if len(body) + 16 > 0x400:
+        flags |= 0x02
+        group = random.randint(1, 0x7FFFFFFF)
+        chunks = [body[i : i + 0x3E0] for i in range(0, len(body), 0x3E0)]
+        for idx, chunk in enumerate(chunks):
+            # every piece needs its own sequence number: the client drops a repeated one as a
+            # duplicate and then waits for the missing piece forever (login hangs)
+            if idx and flags & 0x01:
+                seq = server_seq
+                server_seq = (server_seq + 1) & 0xFFFFFFFF
+            msg = build_header(flags, typ, slot, timer, seq if flags & 0x01 else None, (group, len(chunks), idx)) + chunk
+            send_raw(addr, msg, key or client["session_key"], client)
+        return
+    msg = build_header(flags, typ, slot, timer, seq) + body
+    send_raw(addr, msg, key or client["session_key"], client)
+
+
+def send_ack(addr, client, seq: int, acked_type: int = 3, timer: int | None = None) -> None:
+    body = struct.pack("<BBHI", acked_type & 0xFF, 0, 0, seq)
+    msg = build_header(0x04, 3, client.get("slot", 0), now_ms()) + body
+    send_raw(addr, msg, client.get("session_key") or client["start_key"], client)
+
+
+def send_accept(addr, client, request: bytes) -> None:
+    first4 = (request[:4] + b"\x00\x00\x00\x00")[:4]
+    session = tuple(random.randint(1, 0x7FFFFFFF) for _ in range(4))
+    seed = random.randint(1, 0x7FFFFFFF)
+    payload = bytearray(0x70)
+    payload[0:4] = first4
+    struct.pack_into("<H", payload, 0x44, 1)
+    struct.pack_into("<I", payload, 0x48, seed)
+    struct.pack_into("<IIII", payload, 0x4C, *session)
+    client["session_key"] = session
+    # This 2015 client has one incoming channel, at table index 0.  The value
+    # at payload+0x44 is echoed by the client in its own outgoing header, but
+    # server -> client packets must use slot 0 or the client drops them.
+    client["slot"] = 0
+    msg = build_header(0x0C, 2, 0xFFFF, now_ms()) + bytes(payload)
+    send_raw(addr, msg, client["start_key"], client)
+    client["counter"] = 0  # session key starts its own counter at 0x10 on the next packet
+    log(f"accepted {addr} session={session} seed={seed}")
+
+
+def handle_login(addr, client, body: bytes) -> None:
+    global in_world
+    in_world = False
+    r = Reader(body)
+    try:
+        name = r.string()
+        number = r.u32()
+        ticket = r.string()
+    except Exception:
+        name, number, ticket = "?", 0, "?"
+    log(f"login name={name!r} number={number} ticket={ticket!r}")
+    if os.environ.get("SSO_ACK_ONLY") == "1":
+        return
+    send_msg(addr, client, 14, struct.pack("<I", USER_ID), flags=0x01)
+    save = load_save()
+    if any(_inv_entry(entry)[1] == 0 for entry in _inv_list(save)):
+        place_items(save)
+        write_save(save)
+    send_msg(addr, client, 23, build_player_create(save), flags=0x01)
+    champ["peer"] = (addr, client)
+    champ["runs"].clear()
+    client["logged_in"] = True
+
+
+def _inv_entry(item) -> tuple[int, int, int, int]:
+    """Return (item id, kind, variant, quantity) from a save inventory entry."""
+    if isinstance(item, dict):
+        return (
+            int(item.get("id") or 0),
+            int(item.get("kind") or 0),
+            int(item.get("variant") or 0),
+            max(1, int(item.get("qty") or 1)),
+        )
+    try:
+        return (int(item[0] or 0), int(item[1] or 0), int(item[2] or 0), max(1, int(item[3] or 1)))
+    except (TypeError, ValueError, IndexError):
+        return (0, 0, 0, 1)
+
+
+def _inv_list(save: dict) -> list:
+    inv = save.get("inventory")
+    if not isinstance(inv, list):
+        inv = []
+        save["inventory"] = inv
+    return inv
+
+
+def add_item(save: dict, item: int, kind: int, var: int, qty: int) -> None:
+    inv = _inv_list(save)
+    for entry in inv:
+        item_id, e_kind, e_var, e_qty = _inv_entry(entry)
+        if (item_id, e_kind, e_var) == (item, kind, var):
+            new_qty = e_qty + max(1, qty)
+            if isinstance(entry, dict):
+                entry["qty"] = new_qty
+            else:
+                entry[3] = new_qty
+            return
+    inv.append([item, kind, var, max(1, qty)])
+
+
+def remove_item(save: dict, item: int, kind: int, var: int) -> None:
+    inv = _inv_list(save)
+    for entry in list(inv):
+        item_id, e_kind, e_var, e_qty = _inv_entry(entry)
+        if (item_id, e_kind, e_var) != (item, kind, var):
+            continue
+        e_qty -= 1
+        if e_qty <= 0:
+            inv.remove(entry)
+        elif isinstance(entry, dict):
+            entry["qty"] = e_qty
+        else:
+            entry[3] = e_qty
+        return
+
+
+BACKPACK, BACKPACK_PLACES = 2, 48  # kind of the backpack; its places are the variants 0 to 47
+
+
+def place_items(save: dict) -> None:
+    """Give items without a place (kind 0: quest rewards, gifts from the menu) one in the backpack.
+    The client does not show them otherwise. What does not fit waits for the next login."""
+    inv = [list(_inv_entry(entry)) for entry in _inv_list(save)]
+    used = {entry[2] for entry in inv if entry[1] == BACKPACK}
+    free = (place for place in range(BACKPACK_PLACES) if place not in used)
+    for entry in inv:
+        if entry[1] == 0 and (place := next(free, None)) is not None:
+            entry[1:3] = BACKPACK, place
+    save["inventory"] = inv
+
+
+def horse_slot(name: str) -> int | None:
+    """Which of the 13 horse equipment slots an object goes to, from its name."""
+    n = (name or "").lower()
+    if re.match(r"(horse|gh)\d*_?body", n):
+        return 12
+    if re.match(r"(horse|gh)\d*_?hair", n):
+        return 11
+    if "saddlebag" in n:
+        return 7
+    if "reins" in n:
+        return 0
+    if "saddle" in n:
+        return 1
+    if "blanket" in n:
+        return 2
+    if "shoes" in n:
+        return 3
+    if "decorations_tail" in n or ("tail" in n and "horsedecoration" in n):
+        return 4
+    if n.startswith("horsedecoration"):
+        return 5
+    if "legging" in n or "bandage" in n:
+        return 6
+    return None
+
+
+def apply_sale_coat(equipment: list[str], sale_id: int) -> None:
+    """Give a bought horse the real coat/mane of its shop offer (chevaux_vente_2015.json)."""
+    info = SALE_HORSES.get(str(sale_id)) or {}
+    objects = info.get("objets") if isinstance(info, dict) else None
+    if not isinstance(objects, dict):
+        return
+    for slot, name in objects.items():
+        try:
+            slot_index = int(slot)
+        except (TypeError, ValueError):
+            continue
+        if 0 <= slot_index < 13 and isinstance(name, str) and name:
+            if OBJECT_NAMES_SET and name not in OBJECT_NAMES_SET:
+                continue
+            equipment[slot_index] = name
+
+
+def signed32(value) -> int:
+    value = int(value or 0) & 0xFFFFFFFF
+    return value - (1 << 32) if value >= (1 << 31) else value
+
+
+def level_for_xp(xp: int) -> int:
+    return max(1, max((i for i, threshold in enumerate(XP_TABLE[: MAX_LEVEL + 1]) if xp >= threshold), default=0))
+
+
+def horse_level_for_xp(xp: int) -> int:
+    return max(1, max((n for n in range(1, 31) if xp >= horse_xp_for_level(n)), default=1))
+
+
+def give_reward(save: dict, qid: int) -> None:
+    """Pay a finished quest's reward (real values from quetes_2015.json, else a small default)."""
+    q = QUESTS.get(int(qid))
+    horse = current_horse(save)
+    if not isinstance(q, dict) or not q:
+        # Quest id is not in quetes_2015.json at all -> small fallback so it is not a no-op.
+        save["xp"] = int(save.get("xp") or 0) + 50
+        save["shillings"] = int(save.get("shillings") or 0) + 20
+        save["level"] = level_for_xp(int(save["xp"]))
+        return
+    # Known quest: pay exactly what the PXO data contains. The 373 quests with an empty reward
+    # block genuinely have no reward numbers in QuestChain*.pxo (system/hub/continuation quests)
+    # and pay nothing - no invented +50 XP / +20 shillings any more.
+    save["xp"] = int(save.get("xp") or 0) + max(0, signed32(q.get("xp", 0)))
+    save["level"] = level_for_xp(int(save["xp"]))
+    save["shillings"] = max(0, int(save.get("shillings") or 0) + signed32(q.get("argent", 0)))
+    horse["xp"] = int(horse.get("xp") or 0) + max(0, signed32(q.get("xp_cheval", 0)))
+    horse["level"] = horse_level_for_xp(int(horse["xp"]))
+    faction = int(q.get("faction", 0) or 0)
+    rep = signed32(q.get("reputation", 0))
+    if faction and rep > 0:
+        reps = save.get("reputations")
+        if not isinstance(reps, list):
+            reps = save["reputations"] = []
+        entry = next((x for x in reps if isinstance(x, dict) and int(x.get("faction") or 0) == faction), None)
+        if entry is None:
+            entry = {"faction": faction, "points": 0, "level": 0}
+            reps.append(entry)
+        entry["points"] = min(65535, int(entry.get("points") or 0) + rep)
+        entry["level"] = rep_level(int(entry["points"]))
+    item = int(q.get("item", 0) or 0)
+    if item:
+        qty = max(1, int(q.get("item_qty", 1) or 1))
+        # No place yet: the client reports it with shop op 8, else place_items finds one at the next login.
+        add_item(save, item, 0, 0, qty)
+        # If the client also reports the item with shop op 8 right after the quest, handle_shop
+        # recognises this as the confirmation of the same item instead of adding it twice.
+        save["pending_item"] = {"item": item, "qty": qty, "t": int(time.time())}
+        log(f"quest reward item {item} ({OBJECT_NAMES.get(item, '?')}) x{qty} -> inventory")
+
+
+def push_level(save: dict) -> bool:
+    """Show a changed level in the running game: repeat the reply of an already finished quest,
+    which carries the current xp, level and money totals."""
+    done = next((q for q in save.get("quests") or [] if int(q.get("state") or 0) == 5), None)
+    if not done or not champ["peer"]:
+        return False
+    addr, client = champ["peer"]
+    body = struct.pack("<IIII", int(done["id"]), 5, int(done.get("data") or 0), int(done.get("x") or 0))
+    handle_quest(addr, client, body)
+    return True
+
+
+def quest_path(quest: int) -> str:
+    """Where the client keeps a quest: E01_Quest_L01_C0105_002 is in Episode1/Chain105."""
+    name = str((QUESTS.get(quest) or {}).get("nom") or "")
+    chain = re.search(r"_C(\d+)_", name)
+    return f"global/QuestManager/Episode1/Chain{int(chain[1])}/{name}" if chain else ""
+
+
+def cheat(query: dict) -> dict:
+    """Test menu: change the save and, where the client allows it, the running game.
+
+    level, access, first, last, shillings, starcoins; horse_name / horse_level (ridden horse),
+    horse_add=<sale id> [name], horse_ride=<number>, horse_delete=<number>; offers=1 lists the sale ids;
+    item=<name> [qty]; quest_reset=<id>; discover=1; race_reset=1; quests=<text> and items=<text> search the lists.
+    """
+    save = load_save()
+    live = False
+    changed = False
+    if "horse_add" in query:
+        # only the save: an unrequested purchase reply (161) crashes the client
+        create_horse(save, int(query["horse_add"]), clean_name(query.get("name", "")))
+        changed = True
+    if "level" in query:
+        level = max(1, min(MAX_LEVEL, int(query["level"])))
+        save["xp"], save["level"] = XP_TABLE[level], level
+        changed = True
+    if "access" in query:
+        save["access_level"] = max(0, min(255, int(query["access"])))
+        changed = True
+    for key, field in (("first", "first_name"), ("last", "last_name")):
+        if key in query:
+            save[field] = clean_name(query[key])
+            save["name"] = f"{save.get('first_name') or 'Rider'} {save.get('last_name') or ''}".strip()
+            changed = True
+    for key, field in (("shillings", "shillings"), ("starcoins", "star_coins")):
+        if key in query:
+            save[field] = max(0, min(99_999_999, int(query[key])))
+            changed = True
+    horse = current_horse(save)
+    if "horse_name" in query and clean_name(query["horse_name"]):
+        horse["name"] = clean_name(query["horse_name"])
+        changed = True
+    if "horse_level" in query:
+        horse["level"] = max(1, min(50, int(query["horse_level"])))
+        horse["xp"] = horse_xp_for_level(horse["level"])
+        changed = True
+    if "horse_equip" in query:
+        # "slot:object name"; an empty name takes the item off
+        slot, _, name = query["horse_equip"].partition(":")
+        if slot.isdigit() and int(slot) < 13 and (not name or name in OBJECT_NAMES_SET):
+            items = list(horse.get("equipment") or horse.get("items") or HORSE_DEFAULT_EQUIPMENT)
+            items += [""] * (13 - len(items))
+            items[int(slot)] = name
+            horse["equipment"] = items[:13]
+            if isinstance(horse.get("equipment_ids"), dict):
+                horse["equipment_ids"].pop(slot, None)
+            changed = True
+    if "horse_stats" in query:
+        values = [max(0, min(9999, int(v))) for v in query["horse_stats"].split(",")[:5]]
+        horse["stats"] = values + [0] * (5 - len(values))
+        changed = True
+    numbers = [int(h["number"]) for h in save.get("horses") or []]
+    ride = None
+    if "horse_ride" in query and int(query["horse_ride"]) in numbers:
+        ride = next(h for h in save["horses"] if int(h["number"]) == int(query["horse_ride"]))
+        previous = current_horse(save)
+        if ride is not previous:
+            previous["stall"], ride["stall"] = int(ride.get("stall") or 0), 0
+        save["ridden"] = int(ride["number"])
+        assign_stalls(save)
+        changed = True
+    if "horse_delete" in query:
+        number = int(query["horse_delete"])
+        if number in numbers and number != int(current_horse(save)["number"]):
+            save["horses"] = [h for h in save["horses"] if int(h["number"]) != number]
+            changed = True
+    if query.get("item") in OBJECT_IDS:
+        add_item(save, OBJECT_IDS[query["item"]], 0, 0, max(1, min(999, int(query.get("qty") or 1))))
+        changed = True
+    if "quest_reset" in query:
+        save["quests"] = [q for q in save.get("quests") or [] if int(q.get("id") or 0) != int(query["quest_reset"])]
+        changed = True
+    if "discover" in query:
+        known = {int(d["id"]) for d in save["discovered"]}
+        save["discovered"] += [{"id": place, "state": 1, "extra": 0} for place in LOCATIONS if place not in known]
+        changed = True
+    if "race_reset" in query:
+        save["race_times"] = {}
+        changed = True
+    if changed:
+        write_save(save)
+        if any(k in query for k in ("level", "shillings", "horse_level")):
+            live = push_level(save)
+            save = load_save()
+        if "starcoins" in query and champ["peer"]:
+            # the reply to an overnight stay without quests: only carries the new total
+            addr, client = champ["peer"]
+            send_msg(addr, client, 44, struct.pack("<II", 0, int(save["star_coins"])), flags=0x01)
+            live = True
+    state = {
+        "status": 1,
+        "world": int(in_world),
+        "live": int(bool(live)),
+        "level": int(save.get("level") or 1),
+        "access": int(save.get("access_level", ACCESS_LEVEL)),
+        "first": save.get("first_name") or "",
+        "last": save.get("last_name") or "",
+        "shillings": int(save.get("shillings") or 0),
+        "starcoins": int(save.get("star_coins") or 0),
+        "ridden": int(current_horse(save)["number"]),
+        "horses": [{"number": int(h["number"]), "name": h.get("name") or "", "level": int(h.get("level") or 1)}
+                   for h in save.get("horses") or []],
+        "stats": ",".join(str(int(v)) for v in (current_horse(save).get("stats") or [0] * 5)[:5]),
+        "equip": "|".join(str(n or "") for n in (current_horse(save).get("equipment") or HORSE_DEFAULT_EQUIPMENT)[:13]),
+    }
+    if "quests" in query:
+        # the open ones first; with a text also the others whose number or name has it
+        states = {int(q.get("id") or 0): int(q.get("state") or 0) for q in save.get("quests") or []}
+        wanted = query["quests"].strip().lower()
+        ids = [q for q in states if states[q] != 5] if not wanted else [
+            q for q in QUESTS if wanted == str(q) or wanted in str((QUESTS[q] or {}).get("nom") or "").lower()]
+        state["quests"] = [(q, states.get(q, 0), quest_path(q)) for q in ids[:60] if quest_path(q)]
+    if "items" in query:
+        wanted = query["items"].strip().lower()
+        state["items"] = [n for n in OBJECT_IDS if wanted in n.lower()][:80] if wanted else []
+    if "offers" in query:
+        state["offers"] = [
+            (sale, f"{(info.get('objets') or {}).get('12', '?')} ({str(info.get('source', '')).replace('FO_', '').replace('.pxo', '')})")
+            for sale, info in sorted(SALE_HORSES.items(), key=lambda kv: int(kv[0]))
+        ]
+    return state
+
+
+def handle_quest(addr, client, body: bytes) -> None:
+    r = Reader(body)
+    quest, state, data, x = r.u32(), r.u32(), r.u32(), r.u32()
+    log(f"quest {quest} state={state} data={data} x={x}")
+    save = load_save()
+    quests = save.setdefault("quests", [])
+    found = next((q for q in quests if int(q.get("id") or 0) == quest), None)
+    first_finish = state == 5 and (found is None or int(found.get("state") or 0) != 5)
+    if state == 5:
+        unlocked = save.get("overnight_unlocked")
+        if isinstance(unlocked, list) and quest in unlocked:
+            save["overnight_unlocked"] = [qid for qid in unlocked if int(qid) != quest]
+    if found is None:
+        quests.append({"id": quest, "state": state, "data": data, "x": x})
+    else:
+        found.update({"state": state, "data": data, "x": x})
+    w = Writer()
+    w.u32(quest)
+    w.u32(state)
+    w.u32(data)
+    w.u32(x)
+    if state == 5:
+        if first_finish:
+            give_reward(save, quest)
+        level = int(save.get("level") or 1)
+        xp_start, xp_next = xp_bounds(level)
+        horse = current_horse(save)
+        horse_level = int(horse.get("level") or 1)
+        # faction + reputation total of this quest, so the reputation UI updates right away
+        qinfo = QUESTS.get(int(quest))
+        faction = int(qinfo.get("faction", 0) or 0) if isinstance(qinfo, dict) else 0
+        rep_total = 0
+        if faction:
+            entry = next((r for r in _rep_list(save) if int(r.get("faction") or 0) == faction), None)
+            if entry is not None:
+                rep_total = int(entry.get("points") or 0)
+        for v in (
+            int(save.get("xp") or 0),
+            level,
+            0, 0, 0, 0,
+            xp_start,
+            xp_next,
+            int(save.get("shillings") or 0),
+            int(horse.get("xp") or 0),
+            horse_level,
+            0, 0, 0, 0, 0,
+            horse_xp_for_level(horse_level),
+            horse_xp_for_level(horse_level + 1),
+            faction,
+            rep_total,
+            0,
+        ):
+            w.u32(v)
+    write_save(save)
+    send_msg(addr, client, 42, w.get(), flags=0x01)
+
+
+def handle_transport(addr, client, body: bytes) -> None:
+    """Horse transport: client message 74, reply 75.
+
+    Body: u32 from location, u32 to location, u32 currency (0 = shillings, 1 = Star Coins).
+    Reply 75 uses the same three fields. The client teleports only when from != 0 and then
+    subtracts item 4873 HorseTransport (25 shillings or 2 Star Coins). from == 0 is the
+    home-stable call: the client already moved the rider, and reply 75 ignores from == 0.
+    """
+    fields = _u32s(body, 3)
+    if fields is None:
+        log(f"transport ignored short body={body.hex()}")
+        return
+    src, dst, currency = fields
+    save = load_save()
+    if src == 0:
+        send_msg(addr, client, 75, struct.pack("<III", src, dst, currency), flags=0x01)
+        log(f"transport home call to={dst}")
+        return
+    if not _known_location(src) or not _known_location(dst):
+        log(f"transport ignored unknown location from={src} to={dst}")
+        return
+    pay_stars = currency != 0
+    price = _shop_price(TRANSPORT_ITEM, "star_coins" if pay_stars else "shillings")
+    key = "star_coins" if pay_stars else "shillings"
+    balance = int(save.get(key) or 0)
+    if price <= 0 or balance < price:
+        log(f"transport refused from={src} to={dst} currency={currency} balance={balance} price={price}")
+        return
+    save[key] = balance - price
+    write_save(save)
+    send_msg(addr, client, 75, struct.pack("<III", src, dst, 1 if pay_stars else 0), flags=0x01)
+    log(
+        f"transport {src} ({LOCATIONS.get(src, '?')}) -> {dst} ({LOCATIONS.get(dst, '?')}) "
+        f"{key} -{price} -> {save[key]}"
+    )
+
+
+def handle_appearance(addr, client, body: bytes) -> None:
+    """ChangeAppearanceEnd: client message 78, reply 79 with the Star Coin balance.
+
+    Body: u32 flag, u32 face item, u32 hair item, u32 eyes item.
+    The client reads Face/Hair/Eyes from the current slots when it sends the packet.
+    Reply 79 writes the balance into PlayerStarMoney, so the server balance is authoritative.
+    """
+    fields = _u32s(body, 4)
+    if fields is None:
+        log(f"appearance ignored short body={body.hex()}")
+        return
+    flag, face_id, hair_id, eyes_id = fields
+    save = load_save()
+    price = _shop_price(APPEARANCE_ITEM, "star_coins")
+    balance = int(save.get("star_coins") or 0)
+    # ChangeAppearanceEnd passes one script argument. 0 is treated as the free change
+    # (item 4956 AppearanceChangeFree costs 0). Any other value pays item 4870.
+    if flag != 0 and price > 0 and balance < price:
+        send_msg(addr, client, 79, struct.pack("<I", balance), flags=0x01)
+        log(f"appearance refused flag={flag} star_coins={balance} price={price}")
+        return
+    clothes = list(save.get("clothes") or RIDER_DEFAULT)
+    while len(clothes) < 9:
+        clothes.append("")
+    changed = []
+    for index, item_id, prefix in ((0, face_id, "Head_"), (1, hair_id, "Hair_"), (2, eyes_id, "Eyes_")):
+        name = OBJECT_NAMES.get(int(item_id), "")
+        if name.startswith(prefix):
+            clothes[index] = name
+            changed.append(name)
+    save["clothes"] = clothes
+    if flag != 0 and price > 0:
+        save["star_coins"] = balance - price
+    write_save(save)
+    send_msg(addr, client, 79, struct.pack("<I", int(save.get("star_coins") or 0)), flags=0x01)
+    log(f"appearance flag={flag} clothes={changed} star_coins={save.get('star_coins')}")
+
+
+def handle_reputation_buy(addr, client, body: bytes) -> None:
+    """FactionBuyReputationLevel: client message 67, reply 68.
+
+    Reply 68: u32 faction, u32 points, u32 level, u32 Star Coin balance.
+    One purchase raises the faction to the next level threshold and costs item 2188 (25 SC).
+    """
+    fields = _u32s(body, 1)
+    if fields is None:
+        log(f"reputation buy ignored short body={body.hex()}")
+        return
+    faction = fields[0]
+    save = load_save()
+    known = valid_factions()
+    if faction <= 0 or (known and faction not in known):
+        log(f"reputation buy ignored unknown faction={faction}")
+        return
+    entry = _rep_entry(save, faction)
+    points = int(entry.get("points") or 0)
+    level = rep_level(points)
+    price = _shop_price(REPUTATION_BUY_ITEM, "star_coins")
+    balance = int(save.get("star_coins") or 0)
+    if level >= len(REP_LEVEL_POINTS) or price <= 0 or balance < price:
+        send_msg(
+            addr, client, 68,
+            struct.pack("<IIII", faction, points, level, balance),
+            flags=0x01,
+        )
+        log(f"reputation buy refused faction={faction} level={level} star_coins={balance}")
+        return
+    points = REP_LEVEL_POINTS[level]
+    level = rep_level(points)
+    entry["points"] = points
+    entry["level"] = level
+    save["star_coins"] = balance - price
+    write_save(save)
+    send_msg(
+        addr, client, 68,
+        struct.pack("<IIII", faction, points, level, int(save["star_coins"])),
+        flags=0x01,
+    )
+    log(f"reputation buy faction={faction} -> {points}/{level} star_coins={save['star_coins']}")
+
+
+def handle_reputation_add(addr, client, body: bytes) -> None:
+    """FactionAddReputation: client message 64, reply 65.
+
+    Reply 65: u32 faction, u32 points, u32 level. The second request field is the amount to add.
+    """
+    fields = _u32s(body, 2)
+    if fields is None:
+        log(f"reputation add ignored short body={body.hex()}")
+        return
+    faction, amount = fields
+    save = load_save()
+    known = valid_factions()
+    if faction <= 0 or (known and faction not in known):
+        log(f"reputation add ignored unknown faction={faction}")
+        return
+    entry = _rep_entry(save, faction)
+    points = min(65535, int(entry.get("points") or 0) + max(0, amount))
+    level = rep_level(points)
+    entry["points"] = points
+    entry["level"] = level
+    write_save(save)
+    send_msg(addr, client, 65, struct.pack("<III", faction, points, level), flags=0x01)
+    log(f"reputation add faction={faction} +{amount} -> {points}/{level}")
+
+
+def handle_home_stable(addr, client, body: bytes) -> None:
+    """Set home stable: client message 132, reply 133.
+
+    Reply 133: u32 location id, u32 Star Coin balance. Unknown location ids are not echoed.
+    """
+    fields = _u32s(body, 1)
+    if fields is None:
+        log(f"home stable ignored short body={body.hex()}")
+        return
+    loc_id = fields[0]
+    save = load_save()
+    if not _known_location(loc_id):
+        log(f"home stable ignored unknown location={loc_id}")
+        return
+    save["home_stable"] = loc_id
+    save["ecurie"] = loc_id
+    write_save(save)
+    send_msg(
+        addr, client, 133,
+        struct.pack("<II", loc_id, int(save.get("star_coins") or 0)),
+        flags=0x01,
+    )
+    log(f"home stable {loc_id} ({LOCATIONS.get(loc_id, '?')})")
+
+
+def handle_overnight(addr, client, body: bytes) -> None:
+    """QuestManagerBuyUnlockTimeDependency: client message 43, reply 44.
+
+    Body: u32 count, then count quest ids. Reply 44: u32 0, u32 Star Coin balance.
+    The client clears the overnight lock locally after sending, then writes the
+    balance from reply 44 into PlayerStarMoney. Price is item 1372 BuySleepOver, 75 SC.
+    """
+    if len(body) < 4:
+        log(f"overnight ignored short body={body.hex()}")
+        return
+    count = struct.unpack_from("<I", body, 0)[0]
+    if count > 64 or len(body) < 4 + 4 * count:
+        log(f"overnight ignored count={count} body={body.hex()}")
+        return
+    quest_ids = [struct.unpack_from("<I", body, 4 + 4 * i)[0] for i in range(count)]
+    save = load_save()
+    price = _shop_price(SLEEP_OVER_ITEM, "star_coins")
+    balance = int(save.get("star_coins") or 0)
+    if count == 0 or price <= 0 or balance < price:
+        send_msg(addr, client, 44, struct.pack("<II", 0, balance), flags=0x01)
+        log(f"overnight refused quests={quest_ids} star_coins={balance} price={price}")
+        return
+    unlocked = save.setdefault("overnight_unlocked", [])
+    if not isinstance(unlocked, list):
+        unlocked = save["overnight_unlocked"] = []
+    quests = save.setdefault("quests", [])
+    if not isinstance(quests, list):
+        quests = save["quests"] = []
+    for quest_id in quest_ids:
+        if not quest_id or (QUESTS and quest_id not in QUESTS):
+            continue
+        if quest_id not in unlocked:
+            unlocked.append(quest_id)
+        found = next((q for q in quests if isinstance(q, dict) and int(q.get("id") or 0) == quest_id), None)
+        if found is None:
+            quests.append({"id": quest_id, "state": 5, "data": 0, "x": 0})
+    save["star_coins"] = balance - price
+    write_save(save)
+    send_msg(addr, client, 44, struct.pack("<II", 0, int(save["star_coins"])), flags=0x01)
+    log(f"overnight unlocked {quest_ids} star_coins={save['star_coins']}")
+
+
+def handle_achievement_2018(addr, client, body: bytes) -> None:
+    """Progress of an achievement since 2018: client message 67 (our 61), reply 68 (our 62).
+
+    Body: u32 achievement, u32 step, u32 progress, u64 value, u32 1 = this finished a step.
+    Reply: u32 achievement, u32 step, u32 the same flag, then the client shows it.
+    """
+    if len(body) < 24:
+        log(f"achievement ignored short body={body.hex()}")
+        return
+    number, step, progress, value, finished = struct.unpack_from("<IIIQI", body, 0)
+    save = load_save()
+    known = save.setdefault("progress_2018", {})
+    entry = known.setdefault(str(number), {})
+    entry.update(step=step, progress=progress, value=value)
+    if finished:
+        entry["time"] = int(time.time())
+    write_save(save)
+    if finished:
+        send_msg(addr, client, 62, struct.pack("<III", number, step, 1), flags=0x01)
+    log(f"achievement id={number} step={step} progress={progress} finished={finished}")
+
+
+def send_achievements_2018(addr, client) -> None:
+    """The client asks with an empty 65; answer 66: count, then id, step, progress, u64 value, time as text."""
+    known = load_save().get("progress_2018") or {}
+    w = Writer()
+    w.u32(len(known))
+    for number, entry in known.items():
+        for v in (int(number), entry.get("step", 0), entry.get("progress", 0)):
+            w.u32(int(v))
+        w.raw(struct.pack("<Q", int(entry.get("value", 0))))
+        w.string(str(int(entry.get("time", 0))))
+    send_msg(addr, client, 1066, w.get(), flags=0x01)
+
+
+def handle_collectible(addr, client, body: bytes) -> None:
+    """CollectItem progress: client message 61, reply 62 with the same pair."""
+    if VERSION >= 201809:
+        handle_achievement_2018(addr, client, body)
+        return
+    fields = _u32s(body, 2)
+    if fields is None:
+        log(f"collectible ignored short body={body.hex()}")
+        return
+    item_id, value = fields
+    save = load_save()
+    bag = save.setdefault("collectables", {})
+    if not isinstance(bag, dict):
+        bag = save["collectables"] = {}
+    bag[str(item_id)] = value
+    write_save(save)
+    send_msg(addr, client, 62, struct.pack("<II", item_id, value), flags=0x01)
+    log(f"collectible id={item_id} value={value}")
+
+
+def _shop_price(item: int, currency: str) -> int:
+    """Price of an item in 'shillings' or 'star_coins' (from prix_2015.json, read from the game files)."""
+    entry = PRICES.get(int(item))
+    if not isinstance(entry, dict):
+        return 0
+    try:
+        return max(0, int(round(float(entry.get(currency) or 0))))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _money_after_buy(save: dict, key: str, item: int, qty: int, sent_balance: int) -> int:
+    """Balance after a shop purchase.
+
+    The client reads global/PlayerMoney (or PlayerStarMoney) when it sends message 45, i.e. the
+    6th value is the balance *before* the game deducts the price.  If that value equals our saved
+    balance we subtract the item's price; otherwise the client already sent the new balance.
+    """
+    price = _shop_price(item, key) * max(1, qty)
+    current = int(save.get(key) or 0)
+    if price and int(sent_balance) == current:
+        return max(0, current - price)
+    return max(0, int(sent_balance))
+
+
+def handle_shop(addr, client, body: bytes) -> None:
+    """Inventory / clothes / horse equipment changes (message 45), answered by message 46."""
+    vals = []
+    r = Reader(body)
+    while r.remaining() >= 4:
+        vals.append(r.u32())
+    log(f"shop {vals}")
+    op = vals[0] if len(vals) > 0 else 0
+    item = vals[1] if len(vals) > 1 else 0
+    kind = vals[2] if len(vals) > 2 else 0
+    variant = vals[3] if len(vals) > 3 else 0
+    qty = vals[4] if len(vals) > 4 else 1
+    save = load_save()
+    inventory = _inv_list(save)
+    if op in (1, 2, 8):                                     # bought / received from a quest
+        confirmed = False
+        if op == 8:
+            pending = save.get("pending_item")
+            if (
+                isinstance(pending, dict)
+                and int(pending.get("item") or 0) == item
+                and int(pending.get("qty") or 0) == max(1, qty)
+                and 0 <= int(time.time()) - int(pending.get("t") or 0) <= 120
+            ):
+                # the client echoes a quest item reward the server already granted in give_reward
+                confirmed = True
+                save["pending_item"] = None
+                if kind:                                    # now it is known where the client put it
+                    for _ in range(max(1, qty)):
+                        remove_item(save, item, 0, 0)
+                    add_item(save, item, kind, variant, max(1, qty))
+                log(f"shop op 8 confirms quest item {item} x{qty} (not added twice)")
+        if not confirmed:
+            add_item(save, item, kind, variant, max(1, qty))
+        # op 1: paid with shillings  -> vals[5] = balance from global/PlayerMoney
+        # op 2: paid with Star Coins -> vals[5] = balance from global/PlayerStarMoney
+        if op == 1 and len(vals) > 5:
+            save["shillings"] = _money_after_buy(save, "shillings", item, qty, vals[5])
+        elif op == 2 and len(vals) > 5:
+            save["star_coins"] = _money_after_buy(save, "star_coins", item, qty, vals[5])
+    if op in (3, 4, 7, 10):                                 # sold / thrown away / used / consumed
+        for _ in range(max(1, qty)):
+            remove_item(save, item, kind, variant)
+    if op == 5 and len(vals) >= 8:                          # moved: swap places with what was there
+        new_kind, new_var = vals[6], vals[7]
+        entry = next((x for x in inventory if _inv_entry(x)[:3] == (item, kind, variant)), None)
+        other = next((x for x in inventory if _inv_entry(x)[1:3] == (new_kind, new_var) and x is not entry), None)
+        if entry is not None:
+            if isinstance(entry, dict):
+                entry["kind"], entry["variant"] = new_kind, new_var
+            else:
+                entry[1], entry[2] = new_kind, new_var
+        else:
+            inventory.append([item, new_kind, new_var, max(1, qty)])
+        if other is not None:
+            if isinstance(other, dict):
+                other["kind"], other["variant"] = kind, variant
+            else:
+                other[1], other[2] = kind, variant
+    if op == 9 and len(vals) > 5:                           # used up and turned into something else
+        entry = next((x for x in inventory if _inv_entry(x)[:3] == (item, kind, variant)), None)
+        if entry is not None:
+            inventory.remove(entry)
+        add_item(save, vals[5], kind, variant, max(1, qty))
+    if op == 6 and len(vals) >= 8:                          # put on, or taken off (item 0)
+        # wire: op, item, bag place (kind, variant), 0, the piece worn before, 1 = on the horse,
+        # [horse number], slot. The piece worn before takes the place in the bag.
+        old = vals[5]
+        name = OBJECT_NAMES.get(item, "")
+        if item:
+            remove_item(save, item, kind, variant)
+        if vals[6] == 1:
+            horse = next((h for h in save["horses"] if int(h.get("number") or 0) == vals[7]), None) or current_horse(save)
+            # 0 reins, 1 saddle, 2 blanket, 3 shoes, 4 tail deco, 5 head deco, 6 leg wraps,
+            # 7-10 saddle bags, 11 mane, 12 coat
+            slot = vals[8] if len(vals) >= 9 and 0 <= vals[8] <= 12 else horse_slot(name or OBJECT_NAMES.get(old, ""))
+            if slot is not None and (name or not item):
+                kept = horse["equipment_ids"].pop(str(slot), None)
+                horse["equipment"][slot] = name
+                if item:
+                    horse["equipment_ids"][str(slot)] = item
+            else:
+                kept = None
+                log(f"shop: horse equip slot/name unknown item={item} name={name!r} vals={vals}")
+        else:
+            slot = vals[7]
+            kept = save["equipment_ids"].pop(str(slot), None)
+            if item:
+                save["equipment_ids"][str(slot)] = item
+            if slot in RIDER_SLOTS and (name or not item):
+                save["clothes"][RIDER_SLOTS[slot]] = name or RIDER_EMPTY[slot]
+            else:
+                log(f"shop: rider equip slot/name unknown item={item} vals={vals}")
+        old = old or int(kept or 0)
+        if old and OBJECT_NAMES.get(old, "") not in RIDER_EMPTY.values():
+            add_item(save, old, kind, variant, 1)
+    if op == 13:                                            # hairdresser / make-up
+        name = OBJECT_NAMES.get(item, "")
+        if name.startswith("Hair_"):
+            save["clothes"][1] = name
+        elif name.startswith("Head_"):
+            save["clothes"][0] = name
+        elif name.startswith("Eyes_"):
+            save["clothes"][2] = name
+        elif name.startswith("Makeup"):
+            save["makeup"] = name
+    write_save(save)
+    log(
+        f"shop applied op={op} item={item} name={OBJECT_NAMES.get(item, '')!r} "
+        f"inv={save.get('inventory')} clothes={save.get('clothes')} eq={save.get('equipment_ids')} "
+        f"horse_eq={current_horse(save).get('equipment')} horse_eq_ids={current_horse(save).get('equipment_ids')} "
+        f"shillings={save.get('shillings')} star_coins={save.get('star_coins')}"
+    )
+    send_msg(addr, client, 46, struct.pack("<IIII", item, op, variant, qty), flags=0x01)
+
+
+def handle_chat(addr, client, body: bytes) -> None:
+    """Client chat / emote line (message 20), echoed back as a chat message from the player.
+
+    client -> server: u8 channel, u32 target, string text
+    server -> client: u8 channel, u32 sender id, string text
+    """
+    r = Reader(body)
+    try:
+        chat_type = r.u8()
+        target = r.u32()
+        text = r.string()
+    except Exception:
+        log(f"chat parse failed body={body.hex()}")
+        return
+    log(f"chat type={chat_type} target={target} text={text!r}")
+    save = load_save()
+    sender = f"{save.get('first_name') or ''} {save.get('last_name') or ''}".strip() or USER_NAME
+    # The client parses chat lines as "<Sender Name> message": everything between '<' and the
+    # first '>' is the sender name, the message starts two characters after that '>'.
+    w = Writer()
+    w.u8(chat_type)
+    if VERSION >= 201905:
+        w.u32(0)
+    w.u32(USER_ID)
+    w.string(f"<{sender}> {text}")
+    send_msg(addr, client, 20, w.get(), flags=0x01)
+
+
+def _race_period_keys() -> tuple[str, str, str]:
+    now = datetime.now()
+    iso = now.isocalendar()
+    return now.strftime("%Y-%m-%d"), f"{iso.year}-W{iso.week:02d}", now.strftime("%Y-%m")
+
+
+def _race_entry(save: dict, competition_id: int) -> dict:
+    times = save.setdefault("race_times", {})
+    if not isinstance(times, dict):
+        times = save["race_times"] = {}
+    entry = times.get(str(competition_id))
+    if not isinstance(entry, dict):
+        entry = {}
+        times[str(competition_id)] = entry
+    return entry
+
+
+def handle_highscore_submit(addr, client, body: bytes) -> None:
+    """Race finish: client message 80, reply 81.
+
+    Request: u32 competition id, f32 time in seconds, u32 flag (1), since 2019 u32 finished.
+    Reply: u32 1, u32 flags, u32 competition id, f32 best time.
+    Flags: 0x10 personal best, 0x08 month, 0x04 week, 0x02 day. The client writes the
+    competition best time when the stored time is 0 or flag 0x10 is set.
+    """
+    if len(body) < 12:
+        log(f"highscore submit ignored short body={body.hex()}")
+        return
+    competition_id = struct.unpack_from("<I", body, 0)[0]
+    finish = struct.unpack_from("<f", body, 4)[0]
+    # Since 2017 a race that was not finished is sent too, with 0 as the last value.
+    if VERSION >= 201702 and not struct.unpack_from("<I", body, len(body) - 4)[0]:
+        log(f"highscore submit id={competition_id}: not finished")
+        return
+    # The client only submits the race it just finished, so that competition object exists.
+    # Reply 81 calls the object even when the lookup fails, so id 0 is never answered.
+    if competition_id <= 0 or not (finish > 0):
+        log(f"highscore submit ignored id={competition_id} time={finish}")
+        return
+    save = load_save()
+    entry = _race_entry(save, competition_id)
+    day, week, month = _race_period_keys()
+    previous = float(entry.get("time") or 0)
+    flags = 0
+    if previous <= 0 or finish < previous:
+        entry["time"] = finish
+        flags |= 0x10
+    if entry.get("day") != day or finish < float(entry.get("day_time") or 0) or float(entry.get("day_time") or 0) <= 0:
+        entry["day"] = day
+        entry["day_time"] = finish
+        flags |= 0x02
+    if entry.get("week") != week or finish < float(entry.get("week_time") or 0) or float(entry.get("week_time") or 0) <= 0:
+        entry["week"] = week
+        entry["week_time"] = finish
+        flags |= 0x04
+    if entry.get("month") != month or finish < float(entry.get("month_time") or 0) or float(entry.get("month_time") or 0) <= 0:
+        entry["month"] = month
+        entry["month_time"] = finish
+        flags |= 0x08
+    write_save(save)
+    best = float(entry.get("time") or finish)
+    reply = Writer()
+    reply.u32(1)
+    reply.u32(flags)
+    reply.u32(competition_id)
+    reply.f32(best)
+    send_msg(addr, client, 81, reply.get(), flags=0x01)
+    log(f"highscore id={competition_id} time={finish:.2f} best={best:.2f} flags={flags}")
+
+
+def handle_highscore_list(addr, client, body: bytes) -> None:
+    """Highscore window: client message 83, reply 84.
+
+    Request: u32 competition id, u32 board, u32 extra, u32 0.
+    Reply: u32 competition id, u32 board, u32 count, then count times (string name, f32 time).
+    """
+    if len(body) < 8:
+        log(f"highscore list ignored short body={body.hex()}")
+        return
+    competition_id, board = struct.unpack_from("<II", body, 0)
+    save = load_save()
+    entry = (save.get("race_times") or {}).get(str(competition_id))
+    name = f"{save.get('first_name') or ''} {save.get('last_name') or ''}".strip() or USER_NAME
+    reply = Writer()
+    reply.u32(competition_id)
+    if VERSION >= 201905:
+        reply.u8(1)  # the list starts at the first place
+        reply.u8(0)  # the button for the first places
+    else:
+        reply.u32(board)
+    if isinstance(entry, dict) and float(entry.get("time") or 0) > 0 and competition_id > 0:
+        reply.u32(1)
+        reply.string(name)
+        reply.f32(float(entry["time"]))
+        if VERSION >= 201905:
+            reply.f32(0)  # difference to another time
+        if VERSION >= 201809:
+            reply.u32(USER_ID)
+    else:
+        reply.u32(0)
+    send_msg(addr, client, 84, reply.get(), flags=0x01)
+    log(f"highscore list id={competition_id} board={board}")
+
+
+def handle_emote(addr, client, body: bytes) -> None:
+    """Client emote (message 22): u32 emote id, u32 target id.
+
+    Echoed back as an emote started by this player: u32 emote id, u32 sender id, u32 target id.
+    The client then plays it and puts the emote line into the chat window.
+    """
+    if len(body) < 8:
+        log(f"emote too short body={body.hex()}")
+        return
+    emote_id, target = struct.unpack_from("<II", body, 0)
+    log(f"emote id={emote_id} target={target}")
+    send_msg(addr, client, 22, struct.pack("<III", emote_id, USER_ID, target), flags=0x01)
+
+
+def create_horse(save: dict, sale: int, name: str, info: dict | None = None) -> dict:
+    """Put a new horse of the shop offer `sale` into the save."""
+    horses = save.setdefault("horses", [])
+    number = max([int(h["number"]) for h in horses] + [1]) + 1
+    equipment = list(HORSE_SHOP_DEFAULT)
+    apply_sale_coat(equipment, sale)
+    if info:
+        if info.get("mane"):
+            equipment[11] = info["mane"]
+        if info.get("coat"):
+            equipment[12] = info["coat"]
+    horse = {
+        "number": number,
+        "name": name or f"Horse{number}",
+        "xp": 0,
+        "level": 1,
+        "equipment": equipment,
+        "equipment_ids": {},
+        "sale_id": sale,
+    }
+    horses.append(horse)
+    assign_stalls(save)
+    return horse
+
+
+def handle_buy_horse(addr, client, body: bytes) -> None:
+    global pending_horse
+    r = Reader(body)
+    sale = r.u32()
+    name1 = r.string() if r.remaining() >= 4 else ""
+    name2 = r.string() if r.remaining() >= 4 else ""
+    log(f"buy horse sale={sale} {name1!r} {name2!r}")
+    # Optional extra data from /api/achat_cheval (coat/mane). trace_2014.js never posts it, so do
+    # NOT wait for it: the handler runs under state_lock and a sleep loop would stall all packets.
+    info = None
+    if pending_horse and int(pending_horse.get("sale") or 0) == sale:
+        info = pending_horse
+        pending_horse = None
+    save = load_save()
+    horse = create_horse(save, sale, (name1 + " " + name2).strip(), info)
+    write_save(save)
+    w = Writer()
+    w.u32(0)
+    write_horse(w, horse, STALL_LOCAL_POS)
+    send_msg(addr, client, 161, w.get(), flags=0x01)
+
+
+def handle_stable_enter(addr, client) -> None:
+    save = load_save()
+    horses = save.get("horses") or []
+    ridden = int(save.get("ridden") or 1)
+    others = [h for h in horses if int(h["number"]) != ridden]
+    w = Writer()
+    w.u32(len(others))
+    for horse in others:
+        write_horse(w, horse, STALL_LOCAL_POS)
+    send_msg(addr, client, 164, w.get(), flags=0x01)
+
+
+def handle_message(addr, client, parsed: dict) -> None:
+    """Every UDP message is handled under the save lock so concurrent packets/HTTP edits are safe."""
+    with state_lock:
+        _handle_message_locked(addr, client, parsed)
+
+
+def _handle_message_locked(addr, client, parsed: dict) -> None:
+    typ = parsed["type"]
+    theirs, typ = typ, OUR_TYPES.get(typ, 1000 + typ)
+    body = parsed["body"]
+    log(
+        f"RX {addr} type={typ}{f' ({theirs})' if theirs != typ else ''} flags={parsed['flags']} seq={parsed['seq']} "
+        f"body={len(body)} hex={parsed['raw'].hex()}"
+    )
+    if parsed["seq"] is not None:
+        key = (typ, parsed["seq"])
+        if key in client["seen"]:
+            send_ack(addr, client, parsed["seq"], typ, parsed["timer"])
+            if typ == 13:
+                handle_login(addr, client, body)
+            return
+        client["seen"].add(key)
+        send_ack(addr, client, parsed["seq"], typ, parsed["timer"])
+    if parsed["split"]:
+        split = parsed["split"]
+        buf = client["splits"].setdefault(split["group"], {"count": split["count"], "parts": {}})
+        buf["parts"][split["index"]] = body
+        if len(buf["parts"]) < buf["count"]:
+            return
+        body = b"".join(buf["parts"][i] for i in range(buf["count"]))
+        client["splits"].pop(split["group"], None)
+        parsed = dict(parsed)
+        parsed["body"] = body
+    if typ == 1:
+        send_accept(addr, client, parsed["body"])
+    elif typ == 4:
+        log(f"connection confirmed {addr}")
+    elif typ == 9:
+        timer = struct.unpack_from("<I", body, 0)[0] if len(body) >= 4 else parsed["timer"]
+        send_msg(addr, client, 10, struct.pack("<I", timer), flags=0x04)
+    elif typ == 13:
+        handle_login(addr, client, body)
+    elif typ == 20:
+        handle_chat(addr, client, body)
+    elif typ == 22:
+        handle_emote(addr, client, body)
+    elif typ == 80:
+        handle_highscore_submit(addr, client, body)
+    elif typ == 83:
+        handle_highscore_list(addr, client, body)
+    elif typ == 41:
+        handle_quest(addr, client, body)
+    elif typ == 45:
+        handle_shop(addr, client, body)
+    elif typ == 160:
+        handle_buy_horse(addr, client, body)
+    elif typ == 162:
+        save = load_save()
+        number = struct.unpack_from("<I", body, 0)[0] if len(body) >= 4 else 0
+        if number != int(current_horse(save)["number"]):
+            before = len(save.get("horses") or [])
+            save["horses"] = [h for h in save.get("horses") or [] if int(h["number"]) != number]
+            if len(save["horses"]) < before:
+                # The client already adds 2500 to global/PlayerMoney. Login reads the server
+                # balance, so the same amount has to be stored or the sale is lost on relog.
+                save["shillings"] = int(save.get("shillings") or 0) + HORSE_SELL_PRICE
+                write_save(save)
+                log(f"sold horse {number} shillings={save['shillings']}")
+            else:
+                log(f"sell ignored unknown horse {number}")
+        else:
+            log(f"sell of ridden horse {number} ignored")
+    elif typ == 163:
+        handle_stable_enter(addr, client)
+    elif typ in (105, 107, 109, 111):
+        handle_club(addr, client, typ, body)
+    elif typ in (148, 150, 154):
+        handle_championship(typ, body)
+    elif typ == 165:
+        save = load_save()
+        number = struct.unpack_from("<I", body, 0)[0] if len(body) >= 4 else 0
+        horses = save.get("horses") or []
+        new = next((h for h in horses if int(h["number"]) == number), None)
+        old = next((h for h in horses if int(h["number"]) == int(save.get("ridden") or 1)), None)
+        if new is None:
+            log(f"ride ignored unknown horse {number}")
+            return
+        if old is not None and old is not new:
+            # the client moves the previously ridden horse into the box of the new one
+            old["stall"], new["stall"] = int(new.get("stall") or 0), 0
+        save["ridden"] = number
+        assign_stalls(save)
+        write_save(save)
+        log(f"ride horse {number}")
+    elif typ == 24:
+        # Periodic client->server position/state update (unreliable, no reply expected).
+        handle_move(addr, client, body)
+    elif typ == 60:
+        # periodic stat sync: u32 object id + 5 floats; stored in the save for reference
+        if len(body) >= 24:
+            obj_id = struct.unpack_from("<I", body, 0)[0]
+            values = [round(float(v), 6) for v in struct.unpack_from("<5f", body, 4)]
+            sync = {"id": obj_id, "values": values}
+            save = load_save()
+            if save.get("stat_sync") != sync:
+                save["stat_sync"] = sync
+                write_save(save)
+                log(f"stat sync {sync}")
+    elif typ == 159:
+        # location manager heartbeat: 10 x u32 (first = home stable id); counters stored in the save
+        if len(body) >= 40:
+            pulse = list(struct.unpack_from("<10I", body, 0))
+            save = load_save()
+            if save.get("pulse159") != pulse:
+                save["pulse159"] = pulse
+                write_save(save)
+                log(f"pulse159 {pulse}")
+    elif typ == 72:
+        # Star pickup: u32 location id, u32 collected-star bitmask. The client builds the mask as
+        # previous mask | (1 << (star index - 1)) from names like Moorland_01. Reply type 73 with
+        # the same pair; the client stores the mask on the location (login field "extra").
+        loc_id = struct.unpack_from("<I", body, 0)[0] if len(body) >= 4 else 0
+        mask = struct.unpack_from("<I", body, 4)[0] if len(body) >= 8 else 0
+        save = load_save()
+        known = bool(loc_id) and (not LOCATIONS or loc_id in LOCATIONS)
+        if known:
+            discovered = save.setdefault("discovered", [])
+            if not isinstance(discovered, list):
+                discovered = save["discovered"] = []
+            entry = next((d for d in discovered if isinstance(d, dict) and int(d.get("id") or 0) == loc_id), None)
+            if entry is None:
+                discovered.append({"id": loc_id, "state": 1, "extra": mask})
+            else:
+                entry["extra"] = mask
+            write_save(save)
+            log(f"star mask location={loc_id} ({LOCATIONS.get(loc_id, '?')}) mask={mask}")
+        else:
+            log(f"star pickup ignored (unknown location) id={loc_id} mask={mask}")
+        send_msg(addr, client, 73, struct.pack("<II", loc_id, mask), flags=0x01)
+    elif typ == 69:
+        # Location entered / discovered: u32 location id, u32 state (1 = discovered). The client
+        # only sends this for locations it does not know yet; answer type 70 with the same pair
+        # so CPXLocationManager marks the location as discovered and fires the discovery events.
+        loc_id = struct.unpack_from("<I", body, 0)[0] if len(body) >= 4 else 0
+        value = struct.unpack_from("<I", body, 4)[0] if len(body) >= 8 else 1
+        with state_lock:
+            save = load_save()
+            discovered = save.setdefault("discovered", [])
+            if not isinstance(discovered, list):
+                discovered = save["discovered"] = []
+            known = bool(loc_id) and (not LOCATIONS or loc_id in LOCATIONS)
+            if known:
+                entry = next((d for d in discovered if isinstance(d, dict) and int(d.get("id") or 0) == loc_id), None)
+                if entry is None:
+                    discovered.append({"id": loc_id, "state": value, "extra": 0})
+                    log(f"location discovered id={loc_id} ({LOCATIONS.get(loc_id, '?')}) state={value}")
+                else:
+                    entry["state"] = value
+                for ach in _award_discovery_achievements(save):
+                    log(f"achievement unlocked id={ach} ({ACHIEVEMENTS.get(ach, '?')})")
+                write_save(save)
+            else:
+                log(f"location ignored (unknown id) id={loc_id} state={value}")
+        send_msg(addr, client, 70, struct.pack("<II", loc_id, value), flags=0x01)
+    elif typ == 166:
+        log("leave stable (166) - no answer needed")
+    elif typ == 169:
+        # Client sends u32 days. Reply type 169: u32 status (1 = day cap), u32 days, u32 horse count.
+        # The client adds the days to MyStable and subtracts days * BuyStableCareDaySmall (item 2743,
+        # 7 Star Coins) itself. Persist both so a relog does not refund the purchase. Cap is 30.
+        days = struct.unpack_from("<I", body, 0)[0] if len(body) >= 4 else 0
+        save = load_save()
+        current = int(save.get("care_days") or 0)
+        unit = _shop_price(2743, "star_coins")
+        price = unit * max(0, days)
+        if days <= 0 or unit <= 0 or current + days > 30 or int(save.get("star_coins") or 0) < price:
+            send_msg(addr, client, 169, struct.pack("<III", 1, days, 0), flags=0x01)
+            log(f"care days refused days={days} current={current} price={price}")
+        else:
+            save["care_days"] = current + days
+            save["star_coins"] = int(save.get("star_coins") or 0) - price
+            write_save(save)
+            send_msg(addr, client, 169, struct.pack("<III", 0, days, 0), flags=0x01)
+            log(f"care days +{days} -> {save['care_days']} star_coins={save['star_coins']}")
+    elif typ == 174:
+        send_msg(addr, client, 174, struct.pack("<I", 0), flags=0x01)
+    elif typ == 74:
+        handle_transport(addr, client, body)
+    elif typ == 78:
+        handle_appearance(addr, client, body)
+    elif typ == 67:
+        handle_reputation_buy(addr, client, body)
+    elif typ == 64:
+        handle_reputation_add(addr, client, body)
+    elif typ == 132:
+        handle_home_stable(addr, client, body)
+    elif typ == 61:
+        handle_collectible(addr, client, body)
+    elif typ == 43:
+        handle_overnight(addr, client, body[1:] if VERSION >= 201905 else body)  # one more flag in front
+    elif typ == 1043:  # new in 2018, two lists we have nothing for
+        send_msg(addr, client, 1044, struct.pack("<II", 0, 0), flags=0x01)
+    elif typ == 1065:
+        send_achievements_2018(addr, client)
+    elif typ == 1083:  # new in 2018, one list
+        send_msg(addr, client, 1084, struct.pack("<I", 0), flags=0x01)
+    elif typ == 3:
+        pass  # plain client ACK (no reply needed); not an unknown message
+    else:
+        log(f"unknown message {typ} body={body.hex()}")
+
+
+def client_keys(client: dict | None) -> list[tuple[int, int, int, int]]:
+    keys = []
+    if client:
+        if client.get("session_key"):
+            keys.append(tuple(client["session_key"]))
+        if client.get("start_key"):
+            keys.append(tuple(client["start_key"]))
+    return keys
+
+
+def guess_start_keys(packet: bytes) -> list[tuple[tuple[int, int, int, int], int]]:
+    found = []
+    for version in range(0, 4001):
+        key = starting_key(version)
+        got = unpack_packet(packet, [key], (8, 16, 32))
+        if got:
+            found.append((key, got["rounds"]))
+            break
+    return found
+
+
+def udp_loop() -> None:
+    global udp_sock, server_seq
+    udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp_sock.bind((UDP_HOST, UDP_PORT))
+    log(f"UDP listening on {UDP_HOST}:{UDP_PORT}")
+    while True:
+        packet, addr = udp_sock.recvfrom(65535)
+        client = clients.get(addr)
+        keys = client_keys(client)
+        got = unpack_packet(packet, keys) if keys else None
+        if got is None:
+            guessed = guess_start_keys(packet)
+            if guessed:
+                key, rounds = guessed[0]
+                got = unpack_packet(packet, [key], (rounds,))
+                if got:
+                    client = {
+                        "start_key": key,
+                        "session_key": None,
+                        "rounds": rounds,
+                        "counter": 0,
+                        "slot": 0xFFFF,
+                        "seen": set(),
+                        "splits": {},
+                        "logged_in": False,
+                    }
+                    clients[addr] = client
+                    server_seq = 0
+                    log(f"new client {addr} start_key={key} rounds={rounds}")
+        if got is None:
+            log(f"undecoded packet from {addr} len={len(packet)} hex={packet[:32].hex()}")
+            continue
+        parsed = parse_header(got["message"])
+        if not parsed:
+            log(f"bad header from {addr}")
+            continue
+        if typ_debug := parsed.get("type") in (13, 3):
+            which = "session" if client and got["key"] == client.get("session_key") else "start"
+            log(f"packet type={parsed['type']} decrypted with {which} key counter={got['counter']}")
+        handle_message(addr, client, parsed)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt: str, *args) -> None:
+        log("HTTP " + (fmt % args))
+
+    def _read_body(self) -> bytes:
+        n = int(self.headers.get("Content-Length") or 0)
+        return self.rfile.read(n) if n else b""
+
+    def _send(self, payload: dict, code: int = 200) -> None:
+        raw = json.dumps(payload).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self) -> None:
+        self._handle()
+
+    def do_POST(self) -> None:
+        self._handle()
+
+    def _handle(self) -> None:
+        global pending_horse
+        path = urlparse(self.path).path.rstrip("/") or "/"
+        body = self._read_body()
+        log(f"HTTP {self.command} {self.path} body={body[:300]!r}")
+        if path in ("/launcher/game_data", "/launcher/game_data/"):
+            self._send({
+                "status": 1,
+                "LauncherHash": "",
+                "LoginHash": "local",
+                "GameServerAddress": "127.0.0.1",
+                "UserName": USER_NAME,
+                "UserId": USER_ID,
+                "CharacterId": 1,
+            })
+            return
+        if path in ("/launcher/update_ticket", "/launcher/update_ticket/"):
+            self._send({"status": 1, "Ticket": TICKET, "LauncherHash": ""})
+            return
+        if path in ("/launcher/reserve_character_name", "/launcher/create_character_horse"):
+            self._send({"status": 1, "LauncherHash": ""})
+            return
+        if path == "/api/version":  # tells the launcher whose save this server writes
+            self._send({"status": 1, "version": GAME.name})
+            return
+        if path == "/api/player":
+            if self.command == "GET":
+                with state_lock:
+                    payload = player_summary(load_save())
+                self._send({"status": 1, "player": payload})
+                return
+            try:
+                data = json.loads(body.decode("utf-8") or "{}")
+                save = apply_player_update(data)
+            except Exception as exc:
+                self._send({"status": 0, "error": str(exc)}, 400)
+                return
+            log(f"ADMIN player update {data} -> {player_summary(save)}")
+            self._send({"status": 1, "player": player_summary(save), "apply": "relogin"})
+            return
+        if path == "/api/look" and self.command == "POST":
+            try:
+                save = apply_look_update(json.loads(body.decode("utf-8") or "{}"))
+            except Exception as exc:
+                self._send({"status": 0, "error": str(exc)}, 400)
+                return
+            log(f"look changed: {body.decode('utf-8')[:500]}")
+            self._send({"status": 1, "player": player_summary(save), "apply": "relogin"})
+            return
+        if path == "/api/sauvegarde":
+            try:
+                data = json.loads(body.decode("utf-8") or "{}")
+            except Exception:
+                data = {}
+            with state_lock:
+                save = load_save()
+                if "sections" in data:
+                    save["sections"] = data["sections"]
+                for key in ("reputations", "quests", "position", "horse_position"):
+                    if key in data:
+                        save[key] = data[key]
+                write_save(save)
+            self._send({"status": 1})
+            return
+        if path == "/api/achat_cheval":
+            try:
+                pending_horse = json.loads(body.decode("utf-8") or "{}")
+            except Exception:
+                pending_horse = {}
+            self._send({"status": 1})
+            return
+        if path == "/api/ecurie":
+            try:
+                data = json.loads(body.decode("utf-8") or "{}")
+            except Exception:
+                data = {}
+            with state_lock:
+                save = load_save()
+                if "ecurie" in data:
+                    try:
+                        value = int(data["ecurie"])
+                    except (TypeError, ValueError):
+                        value = None
+                    if value is not None and (not LOCATIONS or value in LOCATIONS):
+                        save["ecurie"] = value
+                        save["home_stable"] = value  # both fields always stay in sync
+                        write_save(save)
+            self._send({"status": 1})
+            return
+        if path == "/api/cheat":
+            # F8 menu, see cheat(); format=text is the line format the in-game overlay reads
+            query = dict(parse_qsl(urlparse(self.path).query))
+            try:
+                with state_lock:
+                    state = cheat(query)
+            except ValueError:
+                self._send({"status": 0, "error": "not a number"}, 400)
+                return
+            if query.get("format") != "text":
+                self._send(state)
+                return
+            lines = [f"{k}={v}" for k, v in state.items() if k not in ("horses", "offers", "quests", "items")]
+            lines += [f"horse={h['number']}|{h['level']}|{h['name']}" for h in state["horses"]]
+            lines += [f"offer={sale}|{label}" for sale, label in state.get("offers", [])]
+            lines += [f"quest={quest}|{now}|{where}" for quest, now, where in state.get("quests", [])]
+            lines += [f"item={name}" for name in state.get("items", [])]
+            data = "\n".join(lines).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path == "/api/championship":
+            # test trigger: /api/championship?id=5&in=120 starts championship 5 in 120 seconds
+            query = dict(p.split("=", 1) for p in urlparse(self.path).query.split("&") if "=" in p)
+            try:
+                cid = int(query.get("id", 0))
+                delay = max(5, min(CHAMPIONSHIP_LEAD, int(query.get("in", 600))))
+            except ValueError:
+                cid, delay = 0, 0
+            if cid not in range(1, 9):
+                self._send({"status": 0, "error": "id must be 1..8"}, 400)
+                return
+            if query.get("start") == "1":  # send the start signal again
+                with state_lock:
+                    send_championship_start(cid)
+                self._send({"status": 1, "id": cid, "start_sent": True})
+                return
+            if query.get("go") == "1":  # send the course start again
+                with state_lock:
+                    send_championship_go(cid)
+                self._send({"status": 1, "id": cid, "go_sent": True})
+                return
+            with state_lock:
+                champ["forced"][cid] = time.time() + delay
+            self._send({"status": 1, "id": cid, "starts_in": delay})
+            return
+        if path == "/api/trace":
+            try:
+                data = json.loads(body.decode("utf-8") or "{}")
+                log("TRACE " + str(data.get("line") or data))
+            except Exception:
+                log("TRACE " + body.decode("latin-1", errors="replace"))
+            self._send({"status": 1})
+            return
+        self._send({"status": 1})
+
+
+def main() -> None:
+    os.chdir(ROOT)
+    if LOG_PATH.exists():
+        LOG_PATH.write_text("", encoding="utf-8")
+    load_item_data()
+    load_save()
+    threading.Thread(target=udp_loop, daemon=True).start()
+    threading.Thread(target=championship_loop, daemon=True).start()
+    httpd = ThreadingHTTPServer(("127.0.0.1", HTTP_PORT), Handler)
+    log(f"HTTP listening on 127.0.0.1:{HTTP_PORT}")
+    httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

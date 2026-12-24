@@ -1,15 +1,15 @@
 {
- "news": "Kleidung und Quest-Belohnungen bleiben jetzt im Rucksack, auch nach dem Neustart. Baumeister Donald hat seinen Text wieder, ebenso ein paar andere Quests in den neueren Versionen.",
+ "news": "Spieldateien lassen sich auf der Hauptseite per Link laden und werden automatisch einsortiert. Fehlende Dateien werden angezeigt. Alle Felle, Mähnen und Rassen sind jetzt dabei, und in der Anpassung fehlen keine Körperteile mehr.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "f3546a4d1b0102ef9ac2b666a1c866dd2bfa3029d67fced503384f81bb2e9a39",
-   "size": 14196736
+   "sha256": "8c9bd47e4526bc92186b733bd22512da8f022c3cd0c1b3fbb52cc55daa93236e",
+   "size": 15122944
   },
   {
    "path": "README.md",
-   "sha256": "75d7a5bffce834b17e6430deeeb5384d19300b75d622152092c88ffc5dce2d00",
-   "size": 29544
+   "sha256": "bf30007b6e96fd00161e0cb48c7d180aa3f76f3228c116eee89beb224d3cb4a1",
+   "size": 29882
   },
   {
    "path": "THIRD_PARTY.md",
@@ -43,8 +43,8 @@
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "5d0d11df5018d33a8b0b267cb38cf33cd0c8babaa1b89b04e78feccb0db9a25a",
-   "size": 118885
+   "sha256": "f0a1911fc65b6e8d68dec02df9400d02413053987d9194f99bedf40efe107805",
+   "size": 119226
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -88,8 +88,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2015.json",
-   "sha256": "e9245817df5fe6191458bf95bbe6eff44c5d66fa5bbdd4e4316cb90fea712b3e",
-   "size": 18704
+   "sha256": "611b5f1b6668074cd7c82e13e96d08044d9b0ca2615fb717e8ac072913c17a89",
+   "size": 20513
   },
   {
    "path": "versions/2015/locations_2015.json",
@@ -108,18 +108,18 @@
   },
   {
    "path": "versions/2015/garderobe_2015.json",
-   "sha256": "383ca97a221d4963225e21e1fc61fe1c5655b0c534228430720eaad9e01880ec",
-   "size": 373349
+   "sha256": "3cdfe341d4b02dafa7614095540c1e7cc695231a6fcb4138e3042cca4231fb35",
+   "size": 376321
   },
   {
    "path": "versions/2015/garderobe_2014.json",
-   "sha256": "2437c3780884c8187aee1b7e1d967567ae15819b577965e5d14d92be1419892a",
-   "size": 263074
+   "sha256": "95695e258e91b8e7d8c9bac0da038785b3617b545586631850998c1dd0131499",
+   "size": 265181
   },
   {
    "path": "versions/2015/garderobe_2016.json",
-   "sha256": "d87151b39e5a4925ce757ccf3b9691530922bb2e12518420bf746aae898ad814",
-   "size": 455553
+   "sha256": "a21bb27d87f62ec01a79da9e040bc55276cc414c38cae0a8e905b7322825776c",
+   "size": 458908
   },
   {
    "path": "versions/2015/objets_2016.json",
@@ -138,8 +138,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2016.json",
-   "sha256": "7dd3899c7078c3285f6d79bf70e3765020000c0a6c9173ffc471eb0ff79e4ab2",
-   "size": 21675
+   "sha256": "ee3e3d57baf6b7d45a22080560f5cc6ce1b8fa01af7705353f36c1042c9461b2",
+   "size": 23822
   },
   {
    "path": "versions/2015/locations_2016.json",
@@ -158,8 +158,8 @@
   },
   {
    "path": "versions/2015/garderobe_2017.json",
-   "sha256": "184c3d94af914826a5f27858b95199cfb0446bd8ca05996e2778cdf066cf3007",
-   "size": 574780
+   "sha256": "68b9155d1abf579a30483bea28680c34623f7c4ae446b634069bef64f7f269ab",
+   "size": 579636
   },
   {
    "path": "versions/2015/objets_2017.json",
@@ -178,8 +178,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2017.json",
-   "sha256": "8d7a824cf8435fd67d100bcaf16a9b94ae248a72a707ce49f72c32b069f80a45",
-   "size": 27432
+   "sha256": "d716ffaaab643243200125844171d835ec2d0fef7a6f2b5cebb1ba6a4f41c3be",
+   "size": 31728
   },
   {
    "path": "versions/2015/locations_2017.json",
@@ -198,8 +198,8 @@
   },
   {
    "path": "versions/2015/garderobe_2017-10.json",
-   "sha256": "927c3228d8e7b578525905be5e34dc1f49e3d792849879487d7ac8b5616055b0",
-   "size": 628768
+   "sha256": "c905a5a10317eac981a28c300f1d9be183093c364c4e7af953ea72e25dd5c10c",
+   "size": 634410
   },
   {
    "path": "versions/2015/objets_2017-10.json",
@@ -218,8 +218,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2017-10.json",
-   "sha256": "a07a677ccfd001d1689bc110bd4875a00638d2e04cce47e7247c8c3bf3096fcb",
-   "size": 31053
+   "sha256": "1e7087a316cd4222e17ded8296cb579003bf5bd1664277fff57856f1c0cb5a29",
+   "size": 36780
   },
   {
    "path": "versions/2015/locations_2017-10.json",
@@ -238,8 +238,8 @@
   },
   {
    "path": "versions/2015/garderobe_2018.json",
-   "sha256": "3eef308c8d1b395bc7cae5168c63a3c1f06346686e3ab18cba68a00ef5053ce0",
-   "size": 725293
+   "sha256": "2f2ac70777e19c7d523f46be9dadc95916b92b17391741f97e03af9735a19a28",
+   "size": 732089
   },
   {
    "path": "versions/2015/objets_2018.json",
@@ -258,8 +258,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2018.json",
-   "sha256": "9a66ff2f6f7e6c4cf8f30e76295abd9dd1756bf10a4d75a1e0c5121d83e62dbf",
-   "size": 35271
+   "sha256": "94bf7ff071236fcc15ec43e2f0d2536ef28c756cbe1624aac36ebe33461ceab3",
+   "size": 44863
   },
   {
    "path": "versions/2015/locations_2018.json",
@@ -278,8 +278,8 @@
   },
   {
    "path": "versions/2015/garderobe_2019.json",
-   "sha256": "46109f885700fccedf85b8576db311c90c5aa5a29ecb6027268ee6c15117c2d7",
-   "size": 779414
+   "sha256": "758f2cf4dea61ce0551a649872edcf1deb05da97f598c2989de9c9fca98857a2",
+   "size": 789038
   },
   {
    "path": "versions/2015/objets_2019.json",
@@ -298,8 +298,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2019.json",
-   "sha256": "b41348dbf6bc527c943e47080b8e3d5cac59ed94adc60a09715ee5c4cd1719d1",
-   "size": 38516
+   "sha256": "7e32c92af274d0a3fe64e98b3b652a4c7cd8061190a40c6a6c22a1aed0e2490a",
+   "size": 52792
   },
   {
    "path": "versions/2015/locations_2019.json",
@@ -318,8 +318,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "f3546a4d1b0102ef9ac2b666a1c866dd2bfa3029d67fced503384f81bb2e9a39",
-   "size": 14196736
+   "sha256": "8c9bd47e4526bc92186b733bd22512da8f022c3cd0c1b3fbb52cc55daa93236e",
+   "size": 15122944
   }
  ]
 }
