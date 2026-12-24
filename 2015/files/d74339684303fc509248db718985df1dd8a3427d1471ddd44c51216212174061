@@ -5,6 +5,8 @@ import struct
 from typing import Iterable
 
 DELTA = 0x9E3779B9
+# Unused bytes (zero) after the timer and after the sequence: none, 2018: 8 and 4, 2019: 12 and none.
+after_timer = after_sequence = 0
 START_KEY_TAIL = (0x193A, 0xA6A2, 0x1CA)
 
 
@@ -102,17 +104,17 @@ def unpack_packet(packet: bytes, keys: Iterable[tuple[int, int, int, int]], roun
 
 
 def parse_header(message: bytes) -> dict | None:
-    if len(message) < 8:
+    off = 8 + after_timer
+    if len(message) < off:
         return None
     flags, typ, slot, timer = struct.unpack_from("<BBHI", message, 0)
-    off = 8
     seq = None
     split = None
     if flags & 0x01:
         if len(message) < off + 4:
             return None
         seq = struct.unpack_from("<I", message, off)[0]
-        off += 4
+        off += 4 + after_sequence
     if flags & 0x02:
         if len(message) < off + 8:
             return None
@@ -132,11 +134,11 @@ def parse_header(message: bytes) -> dict | None:
 
 
 def build_header(flags: int, typ: int, slot: int, timer: int, seq: int | None = None, split: tuple[int, int, int] | None = None) -> bytes:
-    out = struct.pack("<BBHI", flags, typ, slot, timer)
+    out = struct.pack("<BBHI", flags, typ, slot, timer) + bytes(after_timer)
     if flags & 0x01:
         if seq is None:
             raise ValueError("reliable message needs a sequence")
-        out += struct.pack("<I", seq)
+        out += struct.pack("<I", seq) + bytes(after_sequence)
     if flags & 0x02:
         if split is None:
             raise ValueError("split message needs group/count/index")

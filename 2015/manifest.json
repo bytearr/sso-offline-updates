@@ -1,20 +1,20 @@
 {
- "news": "Neu: die Version 2018.09.19. Außerdem passen Fenster und Vollbild in allen Versionen auf den Bildschirm.",
+ "news": "Star Stable 2019.05.29 läuft jetzt auch, mit F8-Menü, Fliegen und Umfärben. Abgebrochene Rennen zählen nicht mehr als Bestzeit.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "bce32da36dab4e0bb84ba5056c4e9d5b655544638f62881e937f95be294c7f82",
-   "size": 14198784
+   "sha256": "f3546a4d1b0102ef9ac2b666a1c866dd2bfa3029d67fced503384f81bb2e9a39",
+   "size": 14196736
   },
   {
    "path": "README.md",
-   "sha256": "38ef10cc1634fe7ea6d9e28bbd75e901338325fc3fcd8dc44a0bcbfbbb538196",
-   "size": 29522
+   "sha256": "75d7a5bffce834b17e6430deeeb5384d19300b75d622152092c88ffc5dce2d00",
+   "size": 29544
   },
   {
    "path": "THIRD_PARTY.md",
-   "sha256": "f3f915f2107628e443189f2e3ce2652f3ec32b7ee0822d6efb781f01d54dd445",
-   "size": 3544
+   "sha256": "ac9e4984cf9565b2df5f9812de18d744978b3b28f7d670d415b3e049fa33aae8",
+   "size": 3794
   },
   {
    "path": "requirements.txt",
@@ -38,18 +38,18 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "b486c01f2e54974a3502c66824dd2fcbbd968bd6cc521c3edbebeab8419637b3",
-   "size": 857600
+   "sha256": "c31c5e7f6aeb87e7f5b5b0d11e75b9c85fd6a94e7987825345753d0cd229bd14",
+   "size": 868864
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "11e8097010ea6e29ba5288bb68e43fcc9b820356eaabae822418c467eec7a7d8",
-   "size": 113686
+   "sha256": "5447b652824d9f0a5bc0d7b0af185b7b1440db0a86f8e48107faba694a15102c",
+   "size": 114670
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
-   "sha256": "73f916791633276ce8eb35253492b8ed33d0f5d4756538ad32487658cb4955d8",
-   "size": 7289
+   "sha256": "d74339684303fc509248db718985df1dd8a3427d1471ddd44c51216212174061",
+   "size": 7294
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
@@ -68,8 +68,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "b3c4f0a381671924f7a196b29bb1da3fa0b04d6f4963961e8969df00ee279c8f",
-   "size": 17703
+   "sha256": "2db32b118d6532bd47e8164f17e407606e355035fe076bfd295ab0217a004ff9",
+   "size": 19094
   },
   {
    "path": "versions/2015/objets_2015.json",
@@ -277,9 +277,49 @@
    "size": 6541
   },
   {
+   "path": "versions/2015/garderobe_2019.json",
+   "sha256": "46109f885700fccedf85b8576db311c90c5aa5a29ecb6027268ee6c15117c2d7",
+   "size": 779414
+  },
+  {
+   "path": "versions/2015/objets_2019.json",
+   "sha256": "567ea7421eda420ddcf4d4fe782df6afb7a84f579bf9373390ff14409be3cca5",
+   "size": 269337
+  },
+  {
+   "path": "versions/2015/prix_2019.json",
+   "sha256": "98571c5acaf132200d049815c38cd91477e14687ef0b089e7f9ac0b84d1ff929",
+   "size": 782493
+  },
+  {
+   "path": "versions/2015/quetes_2019.json",
+   "sha256": "01d7f9280d363df00d6a73b552509104f3c0142c67edcdd0dc86acd33bf25854",
+   "size": 1009534
+  },
+  {
+   "path": "versions/2015/chevaux_vente_2019.json",
+   "sha256": "b41348dbf6bc527c943e47080b8e3d5cac59ed94adc60a09715ee5c4cd1719d1",
+   "size": 38516
+  },
+  {
+   "path": "versions/2015/locations_2019.json",
+   "sha256": "7a2bfd44c4d07e58e154bb68596d830730903b9342d71e1cf9220ca810bb60d9",
+   "size": 7703
+  },
+  {
+   "path": "versions/2015/achievements_2019.json",
+   "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "size": 2
+  },
+  {
+   "path": "versions/2015/competitions_2019.json",
+   "sha256": "de49b1e26bf875f4550907da825ff0e6722eefe0088b62ed43088bcf07c42372",
+   "size": 6886
+  },
+  {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "bce32da36dab4e0bb84ba5056c4e9d5b655544638f62881e937f95be294c7f82",
-   "size": 14198784
+   "sha256": "f3546a4d1b0102ef9ac2b666a1c866dd2bfa3029d67fced503384f81bb2e9a39",
+   "size": 14196736
   }
  ]
 }
