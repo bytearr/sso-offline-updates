@@ -1,10 +1,10 @@
 {
- "news": "Spieldateien lassen sich auf der Hauptseite per Link laden und werden automatisch einsortiert. Fehlende Dateien werden angezeigt. Alle Felle, Mähnen und Rassen sind jetzt dabei, und in der Anpassung fehlen keine Körperteile mehr.",
+ "news": "Spieldateien lassen sich auf der Hauptseite unten links per Link laden und werden automatisch einsortiert. Fehlende Dateien werden angezeigt. Alle Felle, Mähnen und Rassen sind jetzt dabei, und in der Anpassung fehlen keine Körperteile mehr.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "8c9bd47e4526bc92186b733bd22512da8f022c3cd0c1b3fbb52cc55daa93236e",
-   "size": 15122944
+   "sha256": "6f3f7b4c0e8be9a99b2e328441157cccdf9fc3456b62f7ce83ea0636500d6eb9",
+   "size": 15124480
   },
   {
    "path": "README.md",
@@ -318,8 +318,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "8c9bd47e4526bc92186b733bd22512da8f022c3cd0c1b3fbb52cc55daa93236e",
-   "size": 15122944
+   "sha256": "6f3f7b4c0e8be9a99b2e328441157cccdf9fc3456b62f7ce83ea0636500d6eb9",
+   "size": 15124480
   }
  ]
 }
