@@ -3,8 +3,8 @@
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "9f08f1d8ac8b89e55a45b22ac39c0be16e9b1dceb61c259dd4b788a8cb9b8269",
-   "size": 15126016
+   "sha256": "37d298b8b1d2be42b4e5673327f1a08ca754a58a57bfe1165f09574e65732db0",
+   "size": 15139840
   },
   {
    "path": "README.md",
@@ -318,8 +318,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "9f08f1d8ac8b89e55a45b22ac39c0be16e9b1dceb61c259dd4b788a8cb9b8269",
-   "size": 15126016
+   "sha256": "37d298b8b1d2be42b4e5673327f1a08ca754a58a57bfe1165f09574e65732db0",
+   "size": 15139840
   }
  ]
 }
