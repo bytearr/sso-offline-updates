@@ -9,11 +9,12 @@ import socket
 import struct
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qsl
 
+import sso_proto_2014
 from sso_proto_2014 import (
     Reader,
     Writer,
@@ -66,8 +67,10 @@ def game_stamp() -> int:
 
 
 # month of the game version; clients that are not listed are treated like 2015
-VERSION = {0x5440CB59: 201410, 0x55AF8818: 201507, 0x56C5BB68: 201602, 0x58A1CB78: 201702}.get(game_stamp(), 201507)
-LISTS = {201602: "2016", 201702: "2017"}.get(VERSION, "2015")  # game data lists; 2014 only has things 2015 has too
+VERSION = {0x5440CB59: 201410, 0x55AF8818: 201507, 0x56C5BB68: 201602, 0x58A1CB78: 201702, 0x5BA2431B: 201809,
+           0x59F06644: 201710}.get(game_stamp(), 201507)
+sso_proto_2014.long_header = VERSION >= 201809
+LISTS = {201602: "2016", 201702: "2017", 201710: "2017-10", 201809: "2018"}.get(VERSION, "2015")  # game data lists; 2014 only has things 2015 has too
 # Item definitions extracted from the game's Data/Manager.pxo: item id -> object name.
 OBJECT_NAMES_PATH = ROOT / f"objets_{LISTS}.json"
 PRICES_PATH = ROOT / f"prix_{LISTS}.json"
@@ -701,14 +704,15 @@ def parse_move(body: bytes) -> tuple[list[float] | None, list[float] | None]:
 
     29-byte form (43 08 ..): mounted, one xyz triple at offset 3 (rider + horse).
     49-byte form (43 ..): dismounted, rider xyz at offset 2 and the parked horse
-    xyz at offset 23. 2016.02.18 sends 2 more bytes at the end of both.
+    xyz at offset 23. 2016.02.18 sends 2 more bytes at the end of both,
+    2017.10.25 another 24.
     """
     if not body or body[0] != 0x43:
         return None, None
-    if len(body) in (29, 31):
+    if len(body) in (29, 31, 55):
         pos = _sane_position(struct.unpack_from("<fff", body, 3))
         return pos, pos
-    if len(body) in (49, 51):
+    if len(body) in (49, 51, 75):
         rider = _sane_position(struct.unpack_from("<fff", body, 2))
         horse = _sane_position(struct.unpack_from("<fff", body, 23))
         return rider, horse or rider
@@ -755,6 +759,12 @@ def game_hour(save: dict) -> tuple[int, int, int]:
         return now.hour, now.minute, now.second
     hour = int(save["heure_jeu"]) % 24
     return hour, 0, 0
+
+
+def clock_seconds(save: dict) -> int:
+    """Today at the game's time of day, as seconds since 1970 (the client reads it as UTC)."""
+    hour, minute, second = game_hour(save)
+    return int(datetime.now().replace(hour=hour, minute=minute, second=second, tzinfo=timezone.utc).timestamp())
 
 
 def assign_stalls(save: dict) -> None:
@@ -812,7 +822,41 @@ def write_horse_2017(w: Writer, horse: dict, pos: tuple[float, float, float]) ->
     w.u8(0)
 
 
+def write_horse_2017_10(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None:
+    """Since 2017.10.25 (reader 0x434EF0, then 0x434E00)."""
+    w.u8(1)  # 1 = the long form
+    w.u32(int(horse["number"]))
+    w.string(horse.get("name") or "Star")
+    w.u32(int(horse.get("xp") or 0))
+    w.u32(int(horse.get("level") or 1))
+    for v in pos:
+        w.f32(v)
+    for v in ROT:
+        w.u16(v)
+    items = list(horse.get("equipment") or horse.get("items") or HORSE_DEFAULT_EQUIPMENT) + [""] * 13
+    for name in items[:13]:
+        w.u32(OBJECT_IDS.get(str(name or ""), 0))
+    for _ in range(13):
+        w.u32(0)  # one more value per slot
+    w.u8(7)
+    w.u8(0x0F)
+    w.u32(int(horse.get("sale_id") or horse.get("sale") or 0))
+    w.u8(0)
+    for _ in range(6):
+        w.u32(0)
+    w.u8(0)
+    w.u8(int(horse.get("stall") or 0))
+    for value in (list(horse.get("stats") or []) + [0] * 5)[:5]:
+        w.u8(max(0, min(255, int(value))))
+    for _ in range(6):
+        w.u32(0)
+    w.u8(0)
+
+
 def write_horse(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None:
+    if VERSION >= 201710:
+        write_horse_2017_10(w, horse, pos)
+        return
     if VERSION >= 201702:
         write_horse_2017(w, horse, pos)
         return
@@ -1052,8 +1096,7 @@ def handle_championship(typ: int, body: bytes) -> None:
         send_champ(151, cid)
 
 
-def build_player_create(save: dict) -> bytes:
-    w = Writer()
+def write_player(w: Writer, save: dict) -> None:
     w.u16(1)
     w.u8(0)
     access = int(save.get("access_level", ACCESS_LEVEL))
@@ -1109,6 +1152,62 @@ def build_player_create(save: dict) -> bytes:
     ridden_no = int(save.get("ridden") or horses[0]["number"])
     ridden = next((h for h in horses if int(h["number"]) == ridden_no), horses[0])
     write_horse(w, ridden, horse_pos)
+
+
+def write_player_2017_10(w: Writer, save: dict) -> None:
+    """The part before the lists since 2017.10.25 (reader 0x490C60, then 0x502DE0)."""
+    access = int(save.get("access_level", ACCESS_LEVEL))
+    level = int(save.get("level") or 1)
+    login_pos = saved_position(save, "position", SPAWN)
+    horses = save.get("horses") or DEFAULT_SAVE["horses"]
+    ridden_no = int(save.get("ridden") or horses[0]["number"])
+    ridden = next((h for h in horses if int(h["number"]) == ridden_no), horses[0])
+    w.u8(1)  # the local player
+    w.u16(1)
+    w.u32(0)
+    w.u32(0)
+    w.u8(0)
+    w.u8(access)
+    w.u8(access)
+    w.u8(0)
+    w.string("")
+    w.u32(USER_ID)
+    w.string(save.get("first_name") or "Rider")
+    w.string(save.get("last_name") or "Moorland")
+    for v in (int(save.get("xp") or 0), level, 0, 0, 0, 0, 0, *xp_bounds(level), 0, USER_ID,
+              int(save.get("shillings") or 0), int(save.get("star_coins") or 0), 0):
+        w.u32(v)
+    clothes = list(save.get("clothes") or RIDER_DEFAULT) + [""] * 9
+    for index, name in enumerate(clothes[:9]):
+        w.string(_valid_clothes_name(name, index))
+    w.u8(0)
+    for v in login_pos:
+        w.f32(v)
+    for v in ROT:
+        w.u16(v)
+    w.u16(0)
+    w.u32(int(ridden["number"]))
+    w.u32(CLUB_ID if save.get("club") else 0)
+    w.string("")  # name of the main horse
+    if VERSION >= 201809:
+        w.u32(0)
+    write_horse(w, ridden, saved_position(save, "horse_position", login_pos))
+    w.u32(now_ms())
+    if VERSION >= 201809:  # date and time in seconds instead of hour, minute, second
+        w.raw(struct.pack("<q", clock_seconds(save)))
+    else:
+        for v in game_hour(save):
+            w.u32(v)
+    for v in (0, *network_day(), CONTENT_VERSION):
+        w.u32(v)
+
+
+def build_player_create(save: dict) -> bytes:
+    w = Writer()
+    if VERSION >= 201710:
+        write_player_2017_10(w, save)
+    else:
+        write_player(w, save)
     w.string("")
     # 6 lists read by the game managers: items, achievements, reputations, quests, places, competitions.
     items = save.get("inventory") or []
@@ -1128,10 +1227,11 @@ def build_player_create(save: dict) -> bytes:
         a for a in (save.get("achievements") or [])
         if isinstance(a, dict) and int(a.get("id") or 0) and (not ACHIEVEMENTS or int(a["id"]) in ACHIEVEMENTS)
     ]
-    w.u32(len(achievements))
-    for a in achievements:
-        w.u16(int(a["id"]) & 0xFFFF)
-        w.u16(max(1, min(65535, int(a.get("value") or 1))) & 0xFFFF)
+    if VERSION < 201809:  # later not part of this message
+        w.u32(len(achievements))
+        for a in achievements:
+            w.u16(int(a["id"]) & 0xFFFF)
+            w.u16(max(1, min(65535, int(a.get("value") or 1))) & 0xFFFF)
     reps = _rep_list(save)
     known_factions = valid_factions()
     if known_factions:
@@ -1158,7 +1258,10 @@ def build_player_create(save: dict) -> bytes:
         # (this+80, this+81, this+165). Only completed quests that were paid open again.
         if qid in overnight and state == 5:
             state = 255
-        w.u16(qid)
+        if VERSION >= 201710:
+            w.u32(qid)
+        else:
+            w.u16(qid)
         w.u8(state)
         w.u8(int(quest.get("data") or 0) & 0xFF)
         w.u16(int(quest.get("x") or 0) & 0xFFFF)
@@ -1195,11 +1298,10 @@ def build_player_create(save: dict) -> bytes:
     w.u16(0)
     w.u16(0)
     # club id (stored on the client), 0 = no club; otherwise the club object follows
+    if VERSION < 201710:  # later the id is part of the player
+        w.u32(CLUB_ID if save.get("club") else 0)
     if save.get("club"):
-        w.u32(CLUB_ID)
         write_club(w, save)
-    else:
-        w.u32(0)
     # Player-create 0x5e914e reads this u32 and stores it on MyStable+79 (GetDaysOfCareLeft).
     w.u32(max(0, min(30, int(save.get("care_days") or 0))))
     for _ in range(6):
@@ -1220,8 +1322,33 @@ def send_raw(addr: tuple[str, int], message: bytes, key: tuple[int, int, int, in
     )
 
 
+# 2017.10.25 has new numbers for some messages: ours -> its
+TYPES_2017_10 = {17: 25, 18: 17, 20: 18, 21: 19, 22: 27, 23: 22, 24: 23, 25: 24, 26: 28, 28: 21}
+
+
+# 2018.09.19 numbers the messages from 43 on anew: 2017.10.25 -> 2018.09.19. 76 was not used, its place is new.
+TYPES_2018 = {43: 47, 44: 48, 46: 50, 52: 56, 53: 57, 55: 59, 57: 61, 59: 63, 61: 67, 62: 68, 65: 72, 68: 75, 70: 77, 73: 80, 75: 82, 76: 0,
+              77: 86, 79: 88, 81: 92, 82: 93, 84: 95}
+
+
+def their_type(typ: int) -> int:
+    """The number of our (2015) message type in the running version. New ones are 1000 + their number."""
+    if typ >= 1000:
+        return typ - 1000
+    if VERSION >= 201710:
+        typ = TYPES_2017_10.get(typ, typ)
+    if VERSION >= 201809 and typ >= 43:
+        typ = TYPES_2018[typ] if typ in TYPES_2018 else typ + (4 if typ < 62 else 7 if typ < 77 else 9 if typ < 80 else 11 if typ < 85
+                                            else 13 if typ < 136 else 12 if typ < 165 else 14)
+    return typ
+
+
+OUR_TYPES = {their_type(t): t for t in range(255, -1, -1)}
+
+
 def send_msg(addr, client, typ: int, body: bytes, flags: int = 0x01, key=None) -> None:
     global server_seq
+    typ = their_type(typ)
     slot = client.get("slot", 0)
     timer = now_ms()
     seq = None
@@ -1251,9 +1378,8 @@ def send_ack(addr, client, seq: int, acked_type: int = 3, timer: int | None = No
     send_raw(addr, msg, client.get("session_key") or client["start_key"], client)
 
 
-def send_accept(addr, client, request_msg: bytes) -> None:
-    body_src = request_msg[8:] if len(request_msg) >= 12 else request_msg
-    first4 = (body_src[:4] + b"\x00\x00\x00\x00")[:4]
+def send_accept(addr, client, request: bytes) -> None:
+    first4 = (request[:4] + b"\x00\x00\x00\x00")[:4]
     session = tuple(random.randint(1, 0x7FFFFFFF) for _ in range(4))
     seed = random.randint(1, 0x7FFFFFFF)
     payload = bytearray(0x70)
@@ -1818,8 +1944,46 @@ def handle_overnight(addr, client, body: bytes) -> None:
     log(f"overnight unlocked {quest_ids} star_coins={save['star_coins']}")
 
 
+def handle_achievement_2018(addr, client, body: bytes) -> None:
+    """Progress of an achievement since 2018: client message 67 (our 61), reply 68 (our 62).
+
+    Body: u32 achievement, u32 step, u32 progress, u64 value, u32 1 = this finished a step.
+    Reply: u32 achievement, u32 step, u32 the same flag, then the client shows it.
+    """
+    if len(body) < 24:
+        log(f"achievement ignored short body={body.hex()}")
+        return
+    number, step, progress, value, finished = struct.unpack_from("<IIIQI", body, 0)
+    save = load_save()
+    known = save.setdefault("progress_2018", {})
+    entry = known.setdefault(str(number), {})
+    entry.update(step=step, progress=progress, value=value)
+    if finished:
+        entry["time"] = int(time.time())
+    write_save(save)
+    if finished:
+        send_msg(addr, client, 62, struct.pack("<III", number, step, 1), flags=0x01)
+    log(f"achievement id={number} step={step} progress={progress} finished={finished}")
+
+
+def send_achievements_2018(addr, client) -> None:
+    """The client asks with an empty 65; answer 66: count, then id, step, progress, u64 value, time as text."""
+    known = load_save().get("progress_2018") or {}
+    w = Writer()
+    w.u32(len(known))
+    for number, entry in known.items():
+        for v in (int(number), entry.get("step", 0), entry.get("progress", 0)):
+            w.u32(int(v))
+        w.raw(struct.pack("<Q", int(entry.get("value", 0))))
+        w.string(str(int(entry.get("time", 0))))
+    send_msg(addr, client, 1066, w.get(), flags=0x01)
+
+
 def handle_collectible(addr, client, body: bytes) -> None:
     """CollectItem progress: client message 61, reply 62 with the same pair."""
+    if VERSION >= 201809:
+        handle_achievement_2018(addr, client, body)
+        return
     fields = _u32s(body, 2)
     if fields is None:
         log(f"collectible ignored short body={body.hex()}")
@@ -2074,6 +2238,8 @@ def handle_highscore_list(addr, client, body: bytes) -> None:
         reply.u32(1)
         reply.string(name)
         reply.f32(float(entry["time"]))
+        if VERSION >= 201809:
+            reply.u32(USER_ID)
     else:
         reply.u32(0)
     send_msg(addr, client, 84, reply.get(), flags=0x01)
@@ -2161,9 +2327,10 @@ def handle_message(addr, client, parsed: dict) -> None:
 
 def _handle_message_locked(addr, client, parsed: dict) -> None:
     typ = parsed["type"]
+    theirs, typ = typ, OUR_TYPES.get(typ, 1000 + typ)
     body = parsed["body"]
     log(
-        f"RX {addr} type={typ} flags={parsed['flags']} seq={parsed['seq']} "
+        f"RX {addr} type={typ}{f' ({theirs})' if theirs != typ else ''} flags={parsed['flags']} seq={parsed['seq']} "
         f"body={len(body)} hex={parsed['raw'].hex()}"
     )
     if parsed["seq"] is not None:
@@ -2186,7 +2353,7 @@ def _handle_message_locked(addr, client, parsed: dict) -> None:
         parsed = dict(parsed)
         parsed["body"] = body
     if typ == 1:
-        send_accept(addr, client, parsed["raw"])
+        send_accept(addr, client, parsed["body"])
     elif typ == 4:
         log(f"connection confirmed {addr}")
     elif typ == 9:
@@ -2352,6 +2519,12 @@ def _handle_message_locked(addr, client, parsed: dict) -> None:
         handle_collectible(addr, client, body)
     elif typ == 43:
         handle_overnight(addr, client, body)
+    elif typ == 1043:  # new in 2018, two lists we have nothing for
+        send_msg(addr, client, 1044, struct.pack("<II", 0, 0), flags=0x01)
+    elif typ == 1065:
+        send_achievements_2018(addr, client)
+    elif typ == 1083:  # new in 2018, one list
+        send_msg(addr, client, 1084, struct.pack("<I", 0), flags=0x01)
     elif typ == 3:
         pass  # plain client ACK (no reply needed); not an unknown message
     else:

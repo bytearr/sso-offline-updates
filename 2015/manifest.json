@@ -1,15 +1,15 @@
 {
- "news": "Neu: Version 2017.10.25 mit F8-Menü, Fliegen und Umfärben. Fenster und Vollbild ragen in keiner Version mehr über den Bildschirm hinaus.",
+ "news": "Neu: die Version 2018.09.19. Außerdem passen Fenster und Vollbild in allen Versionen auf den Bildschirm.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "81469983c732ceb717f39b86bc65c10b85e108bdbe8a4506e03adb01a2f0875e",
-   "size": 14121472
+   "sha256": "bce32da36dab4e0bb84ba5056c4e9d5b655544638f62881e937f95be294c7f82",
+   "size": 14198784
   },
   {
    "path": "README.md",
-   "sha256": "44c8778f2b67c84066db289c98ff463dd0b775c950edd050d42b10119d61c23d",
-   "size": 29500
+   "sha256": "38ef10cc1634fe7ea6d9e28bbd75e901338325fc3fcd8dc44a0bcbfbbb538196",
+   "size": 29522
   },
   {
    "path": "THIRD_PARTY.md",
@@ -38,23 +38,23 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "b1e1f7906c97130e2dde4b8dadfd156ca6d4601dd2a7640a4e2be6b317cbcf58",
-   "size": 842752
+   "sha256": "b486c01f2e54974a3502c66824dd2fcbbd968bd6cc521c3edbebeab8419637b3",
+   "size": 857600
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "ec2c56252a9dd433ffe9ff6d937b3e9de9730fb773b1a5b6e0199bc8cc94b087",
-   "size": 110173
+   "sha256": "11e8097010ea6e29ba5288bb68e43fcc9b820356eaabae822418c467eec7a7d8",
+   "size": 113686
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
-   "sha256": "8f71ddea6d7fbf2d2744692c314a180b83938624c9517781b5aa796207512a41",
-   "size": 7079
+   "sha256": "73f916791633276ce8eb35253492b8ed33d0f5d4756538ad32487658cb4955d8",
+   "size": 7289
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
-   "sha256": "1610d377e2cce3bb3e2fd28236da6988f997553db1b58b8b24063d7c17d7b716",
-   "size": 9612
+   "sha256": "8d6d1177d0456d3cd56a9f09c5dfce7a197442dee346c90bbe12c90222323dc3",
+   "size": 10278
   },
   {
    "path": "versions/2015/console_2014.py",
@@ -68,8 +68,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "e37f8e2a37ded880dca0c87e5181b1ed02b22b10917f225ac9bb3c8a2972f54f",
-   "size": 17607
+   "sha256": "b3c4f0a381671924f7a196b29bb1da3fa0b04d6f4963961e8969df00ee279c8f",
+   "size": 17703
   },
   {
    "path": "versions/2015/objets_2015.json",
@@ -237,9 +237,49 @@
    "size": 5683
   },
   {
+   "path": "versions/2015/garderobe_2018.json",
+   "sha256": "3eef308c8d1b395bc7cae5168c63a3c1f06346686e3ab18cba68a00ef5053ce0",
+   "size": 725293
+  },
+  {
+   "path": "versions/2015/objets_2018.json",
+   "sha256": "ea00d6d809c353c7e4cad3385c12611eafe8d986af7e9f502537e47a136ff2f1",
+   "size": 253199
+  },
+  {
+   "path": "versions/2015/prix_2018.json",
+   "sha256": "24ad080e17fb95d6bfe8cd3798df4d4200df25db2ee8cba2ca8adb511f52c585",
+   "size": 751543
+  },
+  {
+   "path": "versions/2015/quetes_2018.json",
+   "sha256": "5dbc2fbc73fa946f5a689f9a2c30c16d8ac51aa8cbe760ea741c05e05a200b12",
+   "size": 981585
+  },
+  {
+   "path": "versions/2015/chevaux_vente_2018.json",
+   "sha256": "9a66ff2f6f7e6c4cf8f30e76295abd9dd1756bf10a4d75a1e0c5121d83e62dbf",
+   "size": 35271
+  },
+  {
+   "path": "versions/2015/locations_2018.json",
+   "sha256": "50fddcacb3b54aaa88606ebeffe0950da595942762f03b2595fa7cb6ed9ea6e8",
+   "size": 7620
+  },
+  {
+   "path": "versions/2015/achievements_2018.json",
+   "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+   "size": 2
+  },
+  {
+   "path": "versions/2015/competitions_2018.json",
+   "sha256": "c614ad07600c2087734e9e64a8bbe42f20c039ed497b2454813d669375727e29",
+   "size": 6541
+  },
+  {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "81469983c732ceb717f39b86bc65c10b85e108bdbe8a4506e03adb01a2f0875e",
-   "size": 14121472
+   "sha256": "bce32da36dab4e0bb84ba5056c4e9d5b655544638f62881e937f95be294c7f82",
+   "size": 14198784
   }
  ]
 }

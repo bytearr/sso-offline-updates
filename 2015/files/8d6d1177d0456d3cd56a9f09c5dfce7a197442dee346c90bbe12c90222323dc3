@@ -50,6 +50,15 @@ def find_setting(data: bytes, key: bytes) -> int | None:
 
 def set_fullscreen_off() -> None:
     """The exclusive mode of the game breaks Alt+Tab and the F8 menu, see window_size() instead."""
+    if (GAME / "PackFiles").is_dir():
+        # Since 2018 the settings are lines of text. Without a display mode the game keeps the window
+        # at the size it starts with, which does not fit the picture. Which mode does not matter.
+        wanted = {"GraphicsFullscreen": 0, "GraphicsDisplayMode": 0}
+        path = GAME / "Settings.ini"
+        old = path.read_text(encoding="utf-8", errors="replace").splitlines() if path.exists() else []
+        new = [line for line in old if line.partition("=")[0].strip() not in wanted]
+        path.write_text("\n".join(new + [f"{key}={value}" for key, value in wanted.items()]) + "\n", encoding="utf-8")
+        return
     for path in SETTINGS_FILES:
         if not path.exists():
             continue
@@ -215,23 +224,12 @@ def main() -> None:
         "const UDP_HOST = '127.0.0.1';",
         f"const UDP_HOST = '{host}';",
     )
+    trace = trace.replace("const WINDOW = null;", f"const WINDOW = [{width}, {height}, {int(full)}];")
     try:
         volume = min(max(float(os.environ["SSO_VOLUME"]), 0.0), 1.0)
         trace = trace.replace("const MASTER_VOLUME = null;", f"const MASTER_VOLUME = {volume};")
     except (KeyError, ValueError):
         pass
-    if full:
-        # A plain fullscreen window: Alt+Tab keeps working, unlike with the exclusive mode of the game.
-        trace += """
-Interceptor.attach(Process.getModuleByName('user32.dll').getExportByName('CreateWindowExA'), {
-  onEnter(args) {
-    if (args[3].toUInt32() !== 0x00cf0000 || !args[9].isNull()) return;
-    args[3] = ptr('0x80000000'); // WS_POPUP
-    args[4] = ptr(0); args[5] = ptr(0);
-    args[6] = ptr(%d); args[7] = ptr(%d);
-  }
-});
-""" % (width, height)
     script = session.create_script(trace)
     script.on("message", on_message)
 
