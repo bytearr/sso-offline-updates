@@ -1,10 +1,10 @@
 {
- "news": "Spieldateien lassen sich auf der Hauptseite unten links per Link laden und werden automatisch einsortiert. Fehlende Dateien werden angezeigt. Alle Felle, Mähnen und Rassen sind jetzt dabei, und in der Anpassung fehlen keine Körperteile mehr.",
+ "news": "Pferde: anderes Fell bringt jetzt auch den richtigen Körper mit (Morgan Gen 2 und Co.), schon kaputte Pferde werden beim Start repariert. F8 zeigt unter Neues Pferd alle Felle mit Suche. 2018 und 2019: Pferdemarkt per F8 öffnen. Neue Spielstände starten im Hof bei Justin.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "37d298b8b1d2be42b4e5673327f1a08ca754a58a57bfe1165f09574e65732db0",
-   "size": 15139840
+   "sha256": "fbaac40a165e6fc9b235cb672e9de22148eda14fee903c53252b8ffc3d478799",
+   "size": 15137280
   },
   {
    "path": "README.md",
@@ -38,13 +38,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "a29cc372f47044ea9e9c251697c36ffdeaf5640f304503ae8fd50e1ba41e9680",
-   "size": 1012736
+   "sha256": "3c6a9a10cfb22db80135f93ce509ebf96411b310d07f95a0d4ec15380d83ebe2",
+   "size": 1016320
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "f0a1911fc65b6e8d68dec02df9400d02413053987d9194f99bedf40efe107805",
-   "size": 119226
+   "sha256": "117b7708e73f2fe52bb29c5b92c5b2dc14c69602cb7a6a91e04a776a792446d3",
+   "size": 122588
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -158,8 +158,8 @@
   },
   {
    "path": "versions/2015/garderobe_2017.json",
-   "sha256": "68b9155d1abf579a30483bea28680c34623f7c4ae446b634069bef64f7f269ab",
-   "size": 579636
+   "sha256": "53b722244c03b528954db184f4d939bbf51ec1d401a1005773e3234a13d761af",
+   "size": 579643
   },
   {
    "path": "versions/2015/objets_2017.json",
@@ -178,8 +178,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2017.json",
-   "sha256": "d716ffaaab643243200125844171d835ec2d0fef7a6f2b5cebb1ba6a4f41c3be",
-   "size": 31728
+   "sha256": "a6d716cbf107156022c906f1d54144a5b318ebfd218fec0965d486b5b7bc3373",
+   "size": 31726
   },
   {
    "path": "versions/2015/locations_2017.json",
@@ -198,8 +198,8 @@
   },
   {
    "path": "versions/2015/garderobe_2017-10.json",
-   "sha256": "c905a5a10317eac981a28c300f1d9be183093c364c4e7af953ea72e25dd5c10c",
-   "size": 634410
+   "sha256": "74e5c7348f77a9345bd59195bc968cb27978545dc46f42f46ea503e0e832ef5f",
+   "size": 634417
   },
   {
    "path": "versions/2015/objets_2017-10.json",
@@ -218,8 +218,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2017-10.json",
-   "sha256": "1e7087a316cd4222e17ded8296cb579003bf5bd1664277fff57856f1c0cb5a29",
-   "size": 36780
+   "sha256": "31fac44ccf0b7d7160ce3743a3669f3744a465623b8fe5a904666c4cdc492b86",
+   "size": 36778
   },
   {
    "path": "versions/2015/locations_2017-10.json",
@@ -238,8 +238,8 @@
   },
   {
    "path": "versions/2015/garderobe_2018.json",
-   "sha256": "2f2ac70777e19c7d523f46be9dadc95916b92b17391741f97e03af9735a19a28",
-   "size": 732089
+   "sha256": "4b1801f57946debf6c1be46b3ff7ade9b8761754fe9e08a537d03fb58e1698fb",
+   "size": 732096
   },
   {
    "path": "versions/2015/objets_2018.json",
@@ -258,8 +258,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2018.json",
-   "sha256": "94bf7ff071236fcc15ec43e2f0d2536ef28c756cbe1624aac36ebe33461ceab3",
-   "size": 44863
+   "sha256": "0337cfc12236f59ac29fa9ef7dfdea633b104371d9f4bc2a6cd4587d7cf10cf7",
+   "size": 44861
   },
   {
    "path": "versions/2015/locations_2018.json",
@@ -278,8 +278,8 @@
   },
   {
    "path": "versions/2015/garderobe_2019.json",
-   "sha256": "758f2cf4dea61ce0551a649872edcf1deb05da97f598c2989de9c9fca98857a2",
-   "size": 789038
+   "sha256": "578f710d69ff4674828c17370b3666ac3a3623c5a369805f2d2fcf0503a578be",
+   "size": 789045
   },
   {
    "path": "versions/2015/objets_2019.json",
@@ -298,8 +298,8 @@
   },
   {
    "path": "versions/2015/chevaux_vente_2019.json",
-   "sha256": "7e32c92af274d0a3fe64e98b3b652a4c7cd8061190a40c6a6c22a1aed0e2490a",
-   "size": 52792
+   "sha256": "c780495dd8e412bf9b4823221d5087e5f50737bf5ff380abca95d79ca0995d91",
+   "size": 52790
   },
   {
    "path": "versions/2015/locations_2019.json",
@@ -318,8 +318,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "37d298b8b1d2be42b4e5673327f1a08ca754a58a57bfe1165f09574e65732db0",
-   "size": 15139840
+   "sha256": "fbaac40a165e6fc9b235cb672e9de22148eda14fee903c53252b8ffc3d478799",
+   "size": 15137280
   }
  ]
 }
