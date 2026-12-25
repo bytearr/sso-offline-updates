@@ -1,0 +1,4 @@
+# Python dependencies for Star Stable 2015 Offline
+# Everything else the server and launcher use is part of the Python standard library.
+# Before 17.32 it leaves 54 MB in the temp folder after every game.
+frida>=17.32.1

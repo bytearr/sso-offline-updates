@@ -1,10 +1,10 @@
 {
- "news": "Neu: Version 2020 (17.12.2020) mit F8-Menü, Fliegen, Umfärben und allen Listen",
+ "news": "Alte Frida-Reste im Temp-Ordner werden jetzt automatisch gelöscht",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "61762983ba96e52b79615b15b58edc0fad8a002f74753524aed66cf7e975026c",
-   "size": 15138304
+   "sha256": "0e38781d9dc6b994b3d5ad38f90a8aa5ad3752cbc2360be718314b07c1328662",
+   "size": 15149056
   },
   {
    "path": "README.md",
@@ -18,8 +18,8 @@
   },
   {
    "path": "requirements.txt",
-   "sha256": "b89f9cead85e3473e7336186e2841709639b0f2ac77f45546e18300a8f98c459",
-   "size": 152
+   "sha256": "f97b822d569d107bc6c1ae096422effb1ddeb27d1dc7baf2821bb2a726ffbd3c",
+   "size": 220
   },
   {
    "path": "setup.bat",
@@ -358,8 +358,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "61762983ba96e52b79615b15b58edc0fad8a002f74753524aed66cf7e975026c",
-   "size": 15138304
+   "sha256": "0e38781d9dc6b994b3d5ad38f90a8aa5ad3752cbc2360be718314b07c1328662",
+   "size": 15149056
   }
  ]
 }
