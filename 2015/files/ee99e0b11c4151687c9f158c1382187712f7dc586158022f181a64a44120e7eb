@@ -1,0 +1,295 @@
+"""Start the 2015 SSO client against the local server."""
+from __future__ import annotations
+
+import os
+import socket
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import frida
+
+ROOT = Path(__file__).resolve().parent
+# SSO_GAME_DIR: another game version next to this one; the scripts stay shared.
+GAME = Path(os.environ.get("SSO_GAME_DIR") or ROOT).resolve()
+EXE = GAME / "PXStudioRuntimeMMO.exe"
+TRACE = Path(os.environ.get("SSO_TRACE_JS") or (ROOT / "trace_2014.js"))
+TRACE_LOG = GAME / "trace_2014.txt"
+SETTINGS = [
+    GAME / "Settings.pxo",
+]
+SETTINGS_FILES = [
+    GAME / "Settings.pxo",
+    GAME / "Data" / "Settings.pxo",
+]
+VOLUME_KEYS = [
+    b"AudioMasterVolume",
+    b"AudioMusicVolume",
+    b"AudioEffectVolume",
+    b"AudioUIVolume",
+    b"AudioAmbientVolume",
+]
+
+
+def find_setting(data: bytes, key: bytes) -> int | None:
+    """Where the record goes on after the name `key`.
+
+    Numbers are plain. A name comes after its length, whose highest byte says how much was
+    subtracted from every letter. From the returned place: 28 bytes, the type (1 whole number,
+    3 float), 8 bytes, the value.
+    """
+    for shift in range(256):
+        name = struct.pack("<I", len(key) | shift << 24) + bytes((c - shift) & 0xFF for c in key)
+        idx = data.find(name)
+        if idx >= 0 and idx + len(name) + 44 <= len(data):
+            return idx + len(name)
+    return None
+
+
+def set_fullscreen_off() -> None:
+    """The exclusive mode of the game breaks Alt+Tab and the F8 menu, see window_size() instead."""
+    if (GAME / "PackFiles").is_dir():
+        # Since 2018 the settings are lines of text. Without a display mode the game keeps the window
+        # at the size it starts with, which does not fit the picture. Which mode does not matter.
+        wanted = {"GraphicsFullscreen": 0, "GraphicsDisplayMode": 0}
+        path = GAME / "Settings.ini"
+        old = path.read_text(encoding="utf-8", errors="replace").splitlines() if path.exists() else []
+        new = [line for line in old if line.partition("=")[0].strip() not in wanted]
+        path.write_text("\n".join(new + [f"{key}={value}" for key, value in wanted.items()]) + "\n", encoding="utf-8")
+        return
+    for path in SETTINGS_FILES:
+        if not path.exists():
+            continue
+        buf = bytearray(path.read_bytes())
+        at = find_setting(buf, b"GraphicsFullscreen")
+        if at is None:
+            print(f"Fullscreen-Key fehlt: {path}")
+            continue
+        # older versions of this script damaged the type, so write that as well
+        old = bytes(buf)
+        struct.pack_into("<i", buf, at + 28, 1)
+        struct.pack_into("<i", buf, at + 40, 0)
+        if buf == old:
+            continue
+        path.write_bytes(buf)
+        print(f"Fullscreen aus: {path}")
+
+
+AUDIO_MARKER = GAME / ".audio_defaults_applied"
+
+
+def restore_audio_defaults() -> None:
+    """Older builds of this launcher muted every sound channel in Settings.pxo.
+
+    Undo that exactly once (marked by .audio_defaults_applied): a value of 0.0 in a volume
+    setting is set back to 1.0. Later on the launcher never touches the volumes again, so the
+    in-game audio settings stay whatever the player chose.
+    """
+    if AUDIO_MARKER.exists():
+        return
+    one = struct.pack("<f", 1.0)
+    for path in SETTINGS_FILES:
+        if not path.exists():
+            continue
+        buf = bytearray(path.read_bytes())
+        changed = False
+        for key in VOLUME_KEYS:
+            at = find_setting(buf, key)
+            if at is None:
+                continue
+            pos = at + 40
+            value = struct.unpack_from("<f", buf, pos)[0]
+            if value == 0.0 or not (-0.001 <= value <= 1.001):
+                buf[pos : pos + 4] = one
+                changed = True
+        if changed:
+            path.write_bytes(buf)
+            print(f"Lautstaerke auf Standard zurueckgesetzt: {path}", flush=True)
+    try:
+        AUDIO_MARKER.write_text("audio defaults restored; volumes are no longer touched by the launcher\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def close_old_game() -> None:
+    subprocess.run(
+        ["taskkill", "/IM", "PXStudioRuntimeMMO.exe", "/F"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def udp_host() -> str:
+    candidates = ["127.0.0.1"]
+    route = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        route.connect(("1.1.1.1", 80))
+        local = route.getsockname()[0]
+        if local and local not in candidates:
+            candidates.append(local)
+    except OSError:
+        pass
+    finally:
+        route.close()
+    for host in candidates:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.sendto(b"x", (host, 9))
+            return host
+        except OSError:
+            continue
+        finally:
+            probe.close()
+    return "127.0.0.1"
+
+
+def wait_for_server(timeout: float = 15.0) -> None:
+    import urllib.request
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            urllib.request.urlopen("http://127.0.0.1:28080/launcher/game_data/", timeout=1)
+            return
+        except Exception:
+            time.sleep(0.2)
+    raise SystemExit("Lokaler Server auf 127.0.0.1:28080 antwortet nicht.")
+
+
+def on_message(message, data) -> None:
+    line = ""
+    if message.get("type") == "send":
+        payload = message.get("payload") or {}
+        line = str(payload.get("line") or payload)
+    elif message.get("type") == "error":
+        line = "FRIDA ERROR " + str(message)
+    else:
+        line = str(message)
+    stamp = time.strftime("%H:%M:%S") + f".{int(time.time() * 1000) % 1000:03d}"
+    line = f"[{stamp}] " + line
+    print(line, flush=True)
+    with TRACE_LOG.open("a", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+
+
+def window_size() -> tuple[int, int, bool]:
+    """SSO_WINDOW from the launcher: "1600x900", or "full" for a window without a frame that fills the screen."""
+    wanted = os.environ.get("SSO_WINDOW", "").strip().lower()
+    if wanted == "full":
+        import ctypes
+
+        metrics = ctypes.windll.user32.GetSystemMetrics
+        return metrics(0), metrics(1), True
+    width, _, height = wanted.partition("x")
+    if width.isdigit() and height.isdigit() and 640 <= int(width) <= 7680 and 480 <= int(height) <= 4320:
+        return int(width), int(height), False
+    return 1366, 768, False
+
+
+def main() -> None:
+    os.chdir(ROOT)
+    TRACE_LOG.write_text("", encoding="utf-8")
+    restore_audio_defaults()
+    set_fullscreen_off()
+    close_old_game()
+    wait_for_server()
+    host = udp_host()
+    print(f"UDP-Ziel {host}:18974", flush=True)
+    width, height, full = window_size()
+    args = [
+        str(EXE),
+        f"-NetworkServer={host}",
+        "-NetworkServerPort=18974",
+        "-NetworkLauncherServer=http://127.0.0.1:28080",
+        "-NetworkHttpServer=http://127.0.0.1:28080",
+        "-NetworkUserName=Rider",
+        "-NetworkUserId=1",
+        "-NetworkPassword=local",
+        "-NetworkTicket=local-2014",
+        "-Language=German",
+        "-StudioLanguageCode=DE",
+        "-GraphicsWindow=Window",
+        f"-GraphicsWidth={width}",
+        f"-GraphicsHeight={height}",
+        f"-ProjectUserDataPath={GAME}\\",  # since 2020, see keepOwnSettings() in trace_2014.js
+    ]
+    env = os.environ.copy()
+    env["HORSE_HTTP_PORT"] = "28080"
+    device = frida.get_local_device()
+    pid = device.spawn(args, cwd=str(GAME), env=env, stdio="pipe")
+    session = device.attach(pid)
+    trace = TRACE.read_text(encoding="utf-8").replace(
+        "const UDP_HOST = '127.0.0.1';",
+        f"const UDP_HOST = '{host}';",
+    )
+    trace = trace.replace("const WINDOW = null;", f"const WINDOW = [{width}, {height}, {int(full)}];")
+    try:
+        volume = min(max(float(os.environ["SSO_VOLUME"]), 0.0), 1.0)
+        trace = trace.replace("const MASTER_VOLUME = null;", f"const MASTER_VOLUME = {volume};")
+    except (KeyError, ValueError):
+        pass
+    script = session.create_script(trace)
+    script.on("message", on_message)
+
+    def on_detached(reason, crash=None):
+        extra = ""
+        if isinstance(crash, dict):
+            extra = f" crash={crash}"
+        print(f"FRIDA detached reason={reason}{extra}", flush=True)
+
+    session.on("detached", on_detached)
+
+    def on_process_crashed(*args):
+        print(f"FRIDA process crashed pid={pid} args={args}", flush=True)
+
+    try:
+        device.on("process-crashed", on_process_crashed)
+    except Exception as exc:
+        print(f"FRIDA process-crashed hook failed: {exc}", flush=True)
+    script.load()
+    device.resume(pid)
+    print(f"Spiel gestartet pid={pid} Sprache=Deutsch Lautstaerke=Standard", flush=True)
+    def game_running() -> bool:
+        still = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}"],
+            capture_output=True,
+            check=False,
+        )
+        # tasklist uses the Windows console code page. text=True decodes as UTF-8
+        # and raises on bytes such as 0x81, which leaves stdout empty.
+        output = (still.stdout or b"").decode("mbcs", errors="replace")
+        return str(pid) in output
+
+    try:
+        # Test menu (F8): the ImGui overlay drawn inside the game, else the separate tkinter window.
+        overlay = ROOT.parents[1] / "tools" / "overlay" / "sso_overlay.dll"
+        loaded = False
+        if overlay.exists():
+            time.sleep(5)  # let the game create its window and Direct3D device first
+            try:
+                script.exports_sync.load(str(overlay))
+                loaded = True
+                print("Test-Menue: F8 im Spiel", flush=True)
+            except Exception as exc:
+                print(f"Overlay nicht geladen: {exc}", flush=True)
+        if not loaded:
+            try:
+                import menu_2014
+
+                menu_2014.run(script, pid, game_running)
+            except Exception as exc:
+                print(f"Menue nicht verfuegbar: {exc}", flush=True)
+        while game_running():
+            time.sleep(1)
+        print("Spielprozess beendet.", flush=True)
+        # A normal exit can hang while Frida cleans up the session of the ended game.
+        os._exit(0)
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

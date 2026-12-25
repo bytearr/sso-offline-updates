@@ -109,8 +109,8 @@
 },
 "13": {
 "objets": {
-"12": "HorseBody_20",
-"11": "HorseHair_17",
+"12": "Horse20Body",
+"11": "HorseHair25",
 "3": "HorseShoes"
 },
 "source": "Lipizzaner",
@@ -1193,7 +1193,7 @@
 "11": "HorseHair22_Variation3",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric1",
 "body": "FO_GHorse17_Keypose"
 },
 "134": {
@@ -1202,7 +1202,7 @@
 "11": "HorseHair22_Variation3",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric1",
 "body": "FO_GHorse17_Keypose"
 },
 "135": {
@@ -1211,7 +1211,7 @@
 "11": "HorseHair22_Variation4",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric1",
 "body": "FO_GHorse17_Keypose"
 },
 "136": {
@@ -1706,7 +1706,7 @@
 "11": "HorseHair26",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric2",
 "body": "FO_GHorse21_Keypose"
 },
 "191": {
@@ -1715,7 +1715,7 @@
 "11": "HorseHair26_Variation1",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric2",
 "body": "FO_GHorse21_Keypose"
 },
 "192": {
@@ -1724,7 +1724,7 @@
 "11": "HorseHair26_Variation2",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric2",
 "body": "FO_GHorse21_Keypose"
 },
 "193": {
@@ -2128,7 +2128,7 @@
 "11": "HorseHair26_Variation6",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric2",
 "body": "FO_GHorse21_Keypose"
 },
 "238": {
@@ -2137,7 +2137,7 @@
 "11": "HorseHair26_Variation7",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric2",
 "body": "FO_GHorse21_Keypose"
 },
 "239": {
@@ -2146,7 +2146,7 @@
 "11": "HorseHair26_Variation8",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric2",
 "body": "FO_GHorse21_Keypose"
 },
 "240": {
@@ -2551,7 +2551,7 @@
 "11": "HorseHair26_Variation12",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric2",
 "body": "FO_GHorse21_Keypose"
 },
 "285": {
@@ -2560,7 +2560,7 @@
 "11": "HorseHair32_Variation3",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "JorvikPrehistoric2",
 "body": "FO_GHorse21_Keypose"
 },
 "286": {
@@ -2659,7 +2659,7 @@
 "11": "GH41_Hair_01",
 "3": "HorseShoes"
 },
-"source": "JorvikPrehistoric",
+"source": "MagicNorthSwedish_Ice",
 "body": "FO_GHorse41_Keypose"
 },
 "297": {
@@ -2922,5 +2922,914 @@
 },
 "source": "AkhalTeke",
 "body": "FO_GHorse44_Keypose"
+},
+"326": {
+"objets": {
+"12": "GH45_Body_01",
+"11": "GH45_Hair_01",
+"3": "HorseShoes"
+},
+"source": "JorvikPrehistoric4",
+"body": "FO_GHorse30_Keypose"
+},
+"327": {
+"objets": {
+"12": "GH45_Body_02",
+"11": "GH45_Hair_02",
+"3": "HorseShoes"
+},
+"source": "JorvikPrehistoric4",
+"body": "FO_GHorse30_Keypose"
+},
+"328": {
+"objets": {
+"12": "GH42_Body_05",
+"11": "GH42_Hair_05",
+"3": "HorseShoes"
+},
+"source": "Jorvik_Warmblood",
+"body": "FO_GHorse38_Keypose"
+},
+"329": {
+"objets": {
+"12": "GH42_Body_06",
+"11": "GH42_Hair_06",
+"3": "HorseShoes"
+},
+"source": "Jorvik_Warmblood",
+"body": "FO_GHorse38_Keypose"
+},
+"330": {
+"objets": {
+"12": "GH42_Body_07",
+"11": "GH42_Hair_07",
+"3": "HorseShoes"
+},
+"source": "Jorvik_Warmblood",
+"body": "FO_GHorse38_Keypose"
+},
+"331": {
+"objets": {
+"12": "GH42_Body_08",
+"11": "GH42_Hair_08",
+"3": "HorseShoes"
+},
+"source": "Jorvik_Warmblood",
+"body": "FO_GHorse38_Keypose"
+},
+"332": {
+"objets": {
+"12": "GH46_Body_01",
+"11": "GH46_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"333": {
+"objets": {
+"12": "GH46_Body_01",
+"11": "GH46_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"334": {
+"objets": {
+"12": "GH46_Body_02",
+"11": "GH46_Hair_02",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"335": {
+"objets": {
+"12": "GH46_Body_03",
+"11": "GH46_Hair_03",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"336": {
+"objets": {
+"12": "GH46_Body_04",
+"11": "GH46_Hair_04",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"337": {
+"objets": {
+"12": "GH46_Body_05",
+"11": "GH46_Hair_05",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"338": {
+"objets": {
+"12": "GH46_Body_06",
+"11": "GH46_Hair_06",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"339": {
+"objets": {
+"12": "GH46_Body_07",
+"11": "GH46_Hair_07",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"340": {
+"objets": {
+"12": "GH47_Body_01",
+"11": "GH47_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Curly",
+"body": "FO_GHorse47_Keypose"
+},
+"341": {
+"objets": {
+"12": "GH47_Body_01",
+"11": "GH47_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Curly",
+"body": "FO_GHorse47_Keypose"
+},
+"342": {
+"objets": {
+"12": "GH47_Body_02",
+"11": "GH47_Hair_02",
+"3": "HorseShoes"
+},
+"source": "Curly",
+"body": "FO_GHorse47_Keypose"
+},
+"343": {
+"objets": {
+"12": "GH47_Body_03",
+"11": "GH47_Hair_03",
+"3": "HorseShoes"
+},
+"source": "Curly",
+"body": "FO_GHorse47_Keypose"
+},
+"344": {
+"objets": {
+"12": "GH47_Body_04",
+"11": "GH47_Hair_04",
+"3": "HorseShoes"
+},
+"source": "Curly",
+"body": "FO_GHorse47_Keypose"
+},
+"345": {
+"objets": {
+"12": "GH47_Body_05",
+"11": "GH47_Hair_05",
+"3": "HorseShoes"
+},
+"source": "Curly",
+"body": "FO_GHorse47_Keypose"
+},
+"346": {
+"objets": {
+"12": "GH47_Body_06",
+"11": "GH47_Hair_06",
+"3": "HorseShoes"
+},
+"source": "Curly",
+"body": "FO_GHorse47_Keypose"
+},
+"347": {
+"objets": {
+"12": "GH47_Body_07",
+"11": "GH47_Hair_07",
+"3": "HorseShoes"
+},
+"source": "Curly",
+"body": "FO_GHorse47_Keypose"
+},
+"348": {
+"objets": {
+"12": "GH48_Body_01",
+"11": "GH48_Hair_01",
+"3": "HorseShoes"
+},
+"source": "MagicFjord_Pumpkin",
+"body": "FO_GHorse39_Keypose"
+},
+"349": {
+"objets": {
+"12": "GH48_Body_02",
+"11": "GH48_Hair_02",
+"3": "HorseShoes"
+},
+"source": "MagicFjord_Tree",
+"body": "FO_GHorse39_Keypose"
+},
+"350": {
+"objets": {
+"12": "GH49_Body_01",
+"11": "GH49_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Tinker",
+"body": "FO_GHorse49_Keypose"
+},
+"351": {
+"objets": {
+"12": "GH49_Body_02",
+"11": "GH49_Hair_02",
+"3": "HorseShoes"
+},
+"source": "Tinker",
+"body": "FO_GHorse49_Keypose"
+},
+"352": {
+"objets": {
+"12": "GH49_Body_03",
+"11": "GH49_Hair_03",
+"3": "HorseShoes"
+},
+"source": "Tinker",
+"body": "FO_GHorse49_Keypose"
+},
+"353": {
+"objets": {
+"12": "GH49_Body_04",
+"11": "GH49_Hair_04",
+"3": "HorseShoes"
+},
+"source": "Tinker",
+"body": "FO_GHorse49_Keypose"
+},
+"354": {
+"objets": {
+"12": "GH49_Body_05",
+"11": "GH49_Hair_05",
+"3": "HorseShoes"
+},
+"source": "Tinker",
+"body": "FO_GHorse49_Keypose"
+},
+"355": {
+"objets": {
+"12": "GH49_Body_06",
+"11": "GH49_Hair_06",
+"3": "HorseShoes"
+},
+"source": "Tinker",
+"body": "FO_GHorse49_Keypose"
+},
+"356": {
+"objets": {
+"12": "GH49_Body_07",
+"11": "GH49_Hair_07",
+"3": "HorseShoes"
+},
+"source": "Tinker",
+"body": "FO_GHorse49_Keypose"
+},
+"357": {
+"objets": {
+"12": "GH50_Body_01",
+"11": "GH50_Hair_01",
+"3": "HorseShoes"
+},
+"source": "MagicAndalusian_Deer",
+"body": "FO_GHorse46_Keypose"
+},
+"358": {
+"objets": {
+"12": "GH49_Body_01",
+"11": "GH49_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Tinker",
+"body": "FO_GHorse49_Keypose"
+},
+"359": {
+"objets": {
+"12": "Horse31Body_09",
+"11": "GH31_Hair_08",
+"3": "HorseShoes"
+},
+"source": "Zony_Vega",
+"body": "FO_GHorse31_Zony_Keypose"
+},
+"360": {
+"objets": {
+"12": "GH51_Body_01",
+"11": "GH51_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Knabstrupper",
+"body": "FO_GHorse51_Keypose"
+},
+"361": {
+"objets": {
+"12": "GH51_Body_02",
+"11": "GH51_Hair_02",
+"3": "HorseShoes"
+},
+"source": "Knabstrupper",
+"body": "FO_GHorse51_Keypose"
+},
+"362": {
+"objets": {
+"12": "GH51_Body_03",
+"11": "GH51_Hair_03",
+"3": "HorseShoes"
+},
+"source": "Knabstrupper",
+"body": "FO_GHorse51_Keypose"
+},
+"363": {
+"objets": {
+"12": "GH51_Body_04",
+"11": "GH51_Hair_04",
+"3": "HorseShoes"
+},
+"source": "Knabstrupper",
+"body": "FO_GHorse51_Keypose"
+},
+"364": {
+"objets": {
+"12": "GH51_Body_05",
+"11": "GH51_Hair_05",
+"3": "HorseShoes"
+},
+"source": "Knabstrupper",
+"body": "FO_GHorse51_Keypose"
+},
+"365": {
+"objets": {
+"12": "GH51_Body_06",
+"11": "GH51_Hair_06",
+"3": "HorseShoes"
+},
+"source": "Knabstrupper",
+"body": "FO_GHorse51_Keypose"
+},
+"366": {
+"objets": {
+"12": "GH51_Body_07",
+"11": "GH51_Hair_07",
+"3": "HorseShoes"
+},
+"source": "Knabstrupper",
+"body": "FO_GHorse51_Keypose"
+},
+"367": {
+"objets": {
+"12": "GH51_Body_01",
+"11": "GH51_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Knabstrupper",
+"body": "FO_GHorse51_Keypose"
+},
+"368": {
+"objets": {
+"12": "GH54_Body_01",
+"11": "GH54_Hair_01",
+"3": "HorseShoes"
+},
+"source": "MagicAndalusian_Umbra",
+"body": "FO_GHorse46_Keypose"
+},
+"369": {
+"objets": {
+"12": "GH54_Body_02",
+"11": "GH54_Hair_02",
+"3": "HorseShoes"
+},
+"source": "MagicAndalusian_Ayla",
+"body": "FO_GHorse46_Keypose"
+},
+"370": {
+"objets": {
+"12": "GH52_Body_01",
+"11": "GH52_Hair_01",
+"3": "HorseShoes"
+},
+"source": "SoulRiding_DruidHorse",
+"body": "FO_GHorse52_Keypose"
+},
+"371": {
+"objets": {
+"12": "GH53_Body_01",
+"11": "GH53_Hair_01",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"372": {
+"objets": {
+"12": "GH53_Body_02",
+"11": "GH53_Hair_02",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"373": {
+"objets": {
+"12": "GH53_Body_03",
+"11": "GH53_Hair_03",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"374": {
+"objets": {
+"12": "GH53_Body_04",
+"11": "GH53_Hair_04",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"375": {
+"objets": {
+"12": "GH53_Body_05",
+"11": "GH53_Hair_05",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"376": {
+"objets": {
+"12": "GH53_Body_06",
+"11": "GH53_Hair_06",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"377": {
+"objets": {
+"12": "GH53_Body_07",
+"11": "GH53_Hair_07",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"378": {
+"objets": {
+"12": "GH53_Body_08",
+"11": "GH53_Hair_08",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"379": {
+"objets": {
+"12": "GH53_Body_09",
+"11": "GH53_Hair_09",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"380": {
+"objets": {
+"12": "GH53_Body_02",
+"11": "GH53_Hair_02",
+"3": "HorseShoes"
+},
+"source": "AmericanQuarterHorse",
+"body": "FO_GHorse53_Keypose"
+},
+"381": {
+"objets": {
+"12": "Horse28Body_01",
+"11": "HorseHair32_Variation1",
+"3": "HorseShoes"
+},
+"source": "Connemara",
+"body": "FO_GHorse28_Keypose"
+},
+"382": {
+"objets": {
+"12": "Horse28Body_02",
+"11": "HorseHair32_Variation2",
+"3": "HorseShoes"
+},
+"source": "Connemara",
+"body": "FO_GHorse28_Keypose"
+},
+"383": {
+"objets": {
+"12": "Horse28Body_06",
+"11": "HorseHair32_Variation6",
+"3": "HorseShoes"
+},
+"source": "Connemara",
+"body": "FO_GHorse28_Keypose"
+},
+"384": {
+"objets": {
+"12": "GH55_Body_01",
+"11": "GH55_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Kampos",
+"body": "FO_GHorse55_Keypose"
+},
+"385": {
+"objets": {
+"12": "GH55_Body_02",
+"11": "GH55_Hair_02",
+"3": "HorseShoes"
+},
+"source": "Tellina",
+"body": "FO_GHorse55_Keypose"
+},
+"386": {
+"objets": {
+"12": "GH56_Body_01",
+"11": "GH56_Hair_01",
+"3": "HorseShoes"
+},
+"source": "EnglishThoroughbred",
+"body": "FO_GHorse56_Keypose"
+},
+"387": {
+"objets": {
+"12": "GH56_Body_02",
+"11": "GH56_Hair_02",
+"3": "HorseShoes"
+},
+"source": "EnglishThoroughbred",
+"body": "FO_GHorse56_Keypose"
+},
+"388": {
+"objets": {
+"12": "GH56_Body_03",
+"11": "GH56_Hair_03",
+"3": "HorseShoes"
+},
+"source": "EnglishThoroughbred",
+"body": "FO_GHorse56_Keypose"
+},
+"389": {
+"objets": {
+"12": "GH56_Body_04",
+"11": "GH56_Hair_04",
+"3": "HorseShoes"
+},
+"source": "EnglishThoroughbred",
+"body": "FO_GHorse56_Keypose"
+},
+"390": {
+"objets": {
+"12": "GH56_Body_05",
+"11": "GH56_Hair_05",
+"3": "HorseShoes"
+},
+"source": "EnglishThoroughbred",
+"body": "FO_GHorse56_Keypose"
+},
+"391": {
+"objets": {
+"12": "GH56_Body_06",
+"11": "GH56_Hair_06",
+"3": "HorseShoes"
+},
+"source": "EnglishThoroughbred",
+"body": "FO_GHorse56_Keypose"
+},
+"392": {
+"objets": {
+"12": "GH56_Body_07",
+"11": "GH56_Hair_07",
+"3": "HorseShoes"
+},
+"source": "EnglishThoroughbred",
+"body": "FO_GHorse56_Keypose"
+},
+"393": {
+"objets": {
+"12": "GH56_Body_01",
+"11": "GH56_Hair_01",
+"3": "HorseShoes"
+},
+"source": "EnglishThoroughbred",
+"body": "FO_GHorse56_Keypose"
+},
+"394": {
+"objets": {
+"12": "GH46_Body_08",
+"11": "GH46_Hair_08",
+"3": "HorseShoes"
+},
+"source": "Andalusian",
+"body": "FO_GHorse46_Keypose"
+},
+"395": {
+"objets": {
+"12": "GH57_Body_01",
+"11": "GH57_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"396": {
+"objets": {
+"12": "GH57_Body_02",
+"11": "GH57_Hair_02",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"397": {
+"objets": {
+"12": "GH57_Body_03",
+"11": "GH57_Hair_03",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"398": {
+"objets": {
+"12": "GH57_Body_04",
+"11": "GH57_Hair_04",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"399": {
+"objets": {
+"12": "GH57_Body_05",
+"11": "GH57_Hair_05",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"400": {
+"objets": {
+"12": "GH57_Body_06",
+"11": "GH57_Hair_06",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"401": {
+"objets": {
+"12": "GH57_Body_07",
+"11": "GH57_Hair_07",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"402": {
+"objets": {
+"12": "GH57_Body_08",
+"11": "GH57_Hair_08",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"403": {
+"objets": {
+"12": "GH57_Body_02",
+"11": "GH57_Hair_02",
+"3": "HorseShoes"
+},
+"source": "Marwari",
+"body": "FO_GHorse57_Keypose"
+},
+"404": {
+"objets": {
+"12": "GH59_Body_01",
+"11": "GH59_Hair_01",
+"3": "HorseShoes"
+},
+"source": "MagicTinker_Dorcha",
+"body": "FO_GHorse49_Keypose"
+},
+"405": {
+"objets": {
+"12": "GH59_Body_02",
+"11": "GH59_Hair_02",
+"3": "HorseShoes"
+},
+"source": "MagicTinker_Solas",
+"body": "FO_GHorse49_Keypose"
+},
+"406": {
+"objets": {
+"12": "GH58_Body_01",
+"11": "GH58_Hair_01",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"407": {
+"objets": {
+"12": "GH58_Body_02",
+"11": "GH58_Hair_02",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"408": {
+"objets": {
+"12": "GH58_Body_03",
+"11": "GH58_Hair_03",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"409": {
+"objets": {
+"12": "GH58_Body_04",
+"11": "GH58_Hair_04",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"410": {
+"objets": {
+"12": "GH58_Body_05",
+"11": "GH58_Hair_05",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"411": {
+"objets": {
+"12": "GH58_Body_06",
+"11": "GH58_Hair_06",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"412": {
+"objets": {
+"12": "GH58_Body_07",
+"11": "GH58_Hair_07",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"413": {
+"objets": {
+"12": "GH58_Body_08",
+"11": "GH58_Hair_08",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"414": {
+"objets": {
+"12": "GH58_Body_09",
+"11": "GH58_Hair_09",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse",
+"body": "FO_GHorse58_Keypose"
+},
+"415": {
+"objets": {
+"12": "GH58_Body_10",
+"11": "GH58_Hair_10_03_Extra",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse_11",
+"body": "FO_GHorse58_Keypose"
+},
+"416": {
+"objets": {
+"12": "GH58_Body_10",
+"11": "GH58_Hair_10_03_Extra",
+"3": "HorseShoes"
+},
+"source": "JorvikWildHorse_11",
+"body": "FO_GHorse58_Keypose"
+},
+"417": {
+"objets": {
+"12": "GH61_Body_01",
+"11": "GH61_Hair_01",
+"3": "HorseShoes"
+},
+"source": "MagicAmericanQuarterHorse_Tombhoof",
+"body": "FO_GHorse53_Keypose"
+},
+"418": {
+"objets": {
+"12": "GH62_Body_01",
+"11": "GH62_Hair_01",
+"3": "HorseShoes"
+},
+"source": "Magic_Curly_Heidrun",
+"body": "FO_GHorse62_Keypose"
+},
+"419": {
+"objets": {
+"12": "GH60_Body_01",
+"11": "GH60_Hair_01",
+"3": "HorseShoes"
+},
+"source": "FriesianHorse",
+"body": "FO_GHorse60_Keypose"
+},
+"420": {
+"objets": {
+"12": "GH60_Body_02",
+"11": "GH60_Hair_02",
+"3": "HorseShoes"
+},
+"source": "FriesianHorse",
+"body": "FO_GHorse60_Keypose"
+},
+"421": {
+"objets": {
+"12": "GH60_Body_03",
+"11": "GH60_Hair_03",
+"3": "HorseShoes"
+},
+"source": "FriesianHorse",
+"body": "FO_GHorse60_Keypose"
+},
+"422": {
+"objets": {
+"12": "GH60_Body_04",
+"11": "GH60_Hair_04",
+"3": "HorseShoes"
+},
+"source": "FriesianHorse",
+"body": "FO_GHorse60_Keypose"
+},
+"423": {
+"objets": {
+"12": "GH60_Body_05",
+"11": "GH60_Hair_05",
+"3": "HorseShoes"
+},
+"source": "FriesianHorse",
+"body": "FO_GHorse60_Keypose"
+},
+"424": {
+"objets": {
+"12": "GH60_Body_06",
+"11": "GH60_Hair_06",
+"3": "HorseShoes"
+},
+"source": "FriesianHorse",
+"body": "FO_GHorse60_Keypose"
+},
+"425": {
+"objets": {
+"12": "GH60_Body_07",
+"11": "GH60_Hair_07",
+"3": "HorseShoes"
+},
+"source": "FriesianHorse",
+"body": "FO_GHorse60_Keypose"
+},
+"426": {
+"objets": {
+"12": "GH60_Body_01",
+"11": "GH60_Hair_01",
+"3": "HorseShoes"
+},
+"source": "FriesianHorse",
+"body": "FO_GHorse60_Keypose"
 }
 }

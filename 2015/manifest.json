@@ -1,15 +1,15 @@
 {
- "news": "Pferde: anderes Fell bringt jetzt auch den richtigen Körper mit (Morgan Gen 2 und Co.), schon kaputte Pferde werden beim Start repariert. F8 zeigt unter Neues Pferd alle Felle mit Suche. 2018 und 2019: Pferdemarkt per F8 öffnen. Neue Spielstände starten im Hof bei Justin.",
+ "news": "Neu: Version 2020 (17.12.2020) mit F8-Menü, Fliegen, Umfärben und allen Listen",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "fbaac40a165e6fc9b235cb672e9de22148eda14fee903c53252b8ffc3d478799",
-   "size": 15137280
+   "sha256": "61762983ba96e52b79615b15b58edc0fad8a002f74753524aed66cf7e975026c",
+   "size": 15138304
   },
   {
    "path": "README.md",
-   "sha256": "bf30007b6e96fd00161e0cb48c7d180aa3f76f3228c116eee89beb224d3cb4a1",
-   "size": 29882
+   "sha256": "2474b17558eaec0c991aa015df2b4788a6afee14c16a83c1091fd6cfb2e4993a",
+   "size": 29904
   },
   {
    "path": "THIRD_PARTY.md",
@@ -38,23 +38,23 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "3c6a9a10cfb22db80135f93ce509ebf96411b310d07f95a0d4ec15380d83ebe2",
-   "size": 1016320
+   "sha256": "f7f7e1bf8b30b6a8c510d79d81a76c831053a119292351b363da83f0409c9bb4",
+   "size": 1040384
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "117b7708e73f2fe52bb29c5b92c5b2dc14c69602cb7a6a91e04a776a792446d3",
-   "size": 122588
+   "sha256": "f158fba1324d505d9824de69a31240ae783bad8cfa101c51737ab4213c3822cb",
+   "size": 125118
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
-   "sha256": "d74339684303fc509248db718985df1dd8a3427d1471ddd44c51216212174061",
-   "size": 7294
+   "sha256": "6e371eda84943a5fb58f35d5e7d85bb3cdd2cfb43307c43953da176347b441ea",
+   "size": 8055
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
-   "sha256": "8d6d1177d0456d3cd56a9f09c5dfce7a197442dee346c90bbe12c90222323dc3",
-   "size": 10278
+   "sha256": "ee99e0b11c4151687c9f158c1382187712f7dc586158022f181a64a44120e7eb",
+   "size": 10374
   },
   {
    "path": "versions/2015/console_2014.py",
@@ -68,8 +68,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "185ff2b81ac7feb6af181c7621f90882325108769df18d263d43ad1eb087bb87",
-   "size": 19938
+   "sha256": "66a490fdb9e349b9cba14a3dec8f575e08fa4500be8e5ddee8716dde6469798e",
+   "size": 21505
   },
   {
    "path": "versions/2015/objets_2015.json",
@@ -317,9 +317,49 @@
    "size": 6886
   },
   {
+   "path": "versions/2015/garderobe_2020.json",
+   "sha256": "c554b9b26f5973c06b61c2fde39897a2720d6b4fb8614c496fdc31dd8e10c71a",
+   "size": 928117
+  },
+  {
+   "path": "versions/2015/objets_2020.json",
+   "sha256": "292b5ca791e9f0c6b13cc87e3ad9a42fe5665d98b0f0ed9b5e30d1dd9aed132f",
+   "size": 310254
+  },
+  {
+   "path": "versions/2015/prix_2020.json",
+   "sha256": "04f412dfdc58d7d9b6f6e5dd8b0aec16ee34a657f7fad29fe3920fcd6b209947",
+   "size": 895384
+  },
+  {
+   "path": "versions/2015/quetes_2020.json",
+   "sha256": "1c6a167df87635eb6e2e1d318d17765f61e1c68e9adc333b9a4c911872a3b2fb",
+   "size": 1148789
+  },
+  {
+   "path": "versions/2015/chevaux_vente_2020.json",
+   "sha256": "b712979be0bc0e0f7a3b8a782df3bd1b5d8c211d776ab78438912cdad0fd0534",
+   "size": 68524
+  },
+  {
+   "path": "versions/2015/locations_2020.json",
+   "sha256": "aaf7104a895afe32beee7631bcc5ae31083b16e82bdca1e4afd62ed21cb6211e",
+   "size": 8270
+  },
+  {
+   "path": "versions/2015/achievements_2020.json",
+   "sha256": "050d145008c45baa4fb6d5a028c9f40e65c40c7dc274c86ee50b4feae99e4600",
+   "size": 1219
+  },
+  {
+   "path": "versions/2015/competitions_2020.json",
+   "sha256": "fd38fe7bb125ba0d660815889ea896a31f7cdb23b4b414521a8be735aeb76bdb",
+   "size": 8059
+  },
+  {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "fbaac40a165e6fc9b235cb672e9de22148eda14fee903c53252b8ffc3d478799",
-   "size": 15137280
+   "sha256": "61762983ba96e52b79615b15b58edc0fad8a002f74753524aed66cf7e975026c",
+   "size": 15138304
   }
  ]
 }
