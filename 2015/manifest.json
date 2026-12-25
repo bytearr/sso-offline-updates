@@ -1,9 +1,9 @@
 {
- "news": "Neue Version: 2025 (Client vom 03.10.2025) mit Login, Ställen, Shops, Quests und F8-Menü samt Fliegen.",
+ "news": "2025: Der Überspringen-Button im Intro funktioniert, und neue Reiter starten mit hellerer Haut.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "69c3e82142d8d50ef5b1dd79b4a8d42998a6e345f9907cae6131fb8fb6055b7d",
+   "sha256": "71d6b8c97502e2ddbcb46eb6f076d119ae834b3d7251ecabd2e063a0ea274c4e",
    "size": 15169536
   },
   {
@@ -53,8 +53,8 @@
   },
   {
    "path": "versions/2015/sso_2025.py",
-   "sha256": "09b2d1fd4ea1f0ee61035ec56420f254a557acbe5e092e3cd27acf16dcb989a7",
-   "size": 11653
+   "sha256": "8fdc6ecead2e2a41dd9420e58c7fbc42a76a9175fb4d7cbec9165be9e3aa01e5",
+   "size": 11859
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
@@ -413,7 +413,7 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "69c3e82142d8d50ef5b1dd79b4a8d42998a6e345f9907cae6131fb8fb6055b7d",
+   "sha256": "71d6b8c97502e2ddbcb46eb6f076d119ae834b3d7251ecabd2e063a0ea274c4e",
    "size": 15169536
   }
  ]

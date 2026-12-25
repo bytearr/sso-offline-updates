@@ -1,0 +1,296 @@
+"""Star Stable of October 2025: its messages, translated from and to the ones the server knows (2015).
+
+Every number of more than one byte has a variable length there. A layout lists the fields of our message:
+I and H = number, i = number with a sign, Q = 8 bytes, B = one byte, f = float, s = text, * = the rest as it is.
+"""
+from __future__ import annotations
+
+import struct
+
+from sso_proto_2014 import read_varint, varint
+
+# our number -> its number
+TYPES = {1: 1, 2: 2, 3: 3, 4: 4, 13: 6, 14: 7, 23: 9, 41: 30, 42: 31, 43: 32, 44: 33, 45: 35, 46: 36, 61: 83, 62: 84,
+         64: 75, 65: 76, 69: 77, 70: 78, 74: 79, 75: 80, 80: 87, 81: 88, 88: 156, 105: 121, 106: 122, 107: 123, 108: 124,
+         109: 125, 110: 126, 111: 127, 112: 128, 132: 153, 133: 154, 147: 160, 148: 161, 149: 162, 150: 163, 151: 164,
+         152: 165, 153: 166, 154: 170, 155: 169, 160: 172, 161: 173, 162: 174, 163: 176, 164: 177, 165: 178, 169: 183}
+OURS = {theirs: ours for ours, theirs in TYPES.items()}
+
+
+def their_type(typ: int) -> int:
+    return typ - 1000 if typ >= 1000 else TYPES.get(typ, 255)
+
+
+def horse_place(place: int) -> int:
+    """The saddle bag is on place 9 now; in the save it stays on 7, like in the other versions."""
+    return {7: 9, 9: 7}.get(place, place)
+
+
+def our_type(typ: int) -> int:
+    return OURS.get(typ, 1000 + typ)
+
+
+class Writer:
+    """Like the Writer of the other versions, but with numbers of variable length and UTF-8."""
+
+    def __init__(self):
+        self.buf = bytearray()
+
+    def u8(self, v: int) -> None:
+        self.buf.append(v & 0xFF)
+
+    def u16(self, v: int) -> None:
+        self.buf += varint(v, 16)
+
+    def u32(self, v: int) -> None:
+        self.buf += varint(v)
+
+    def signed(self, v: int, bits: int = 32) -> None:
+        self.buf += varint((v << 1) ^ (v >> (bits - 1)), bits)
+
+    def f32(self, v: float) -> None:
+        self.buf += struct.pack("<f", float(v))
+
+    def rows(self, rows: list) -> None:
+        self.u32(len(rows))
+        for row in rows:
+            for value in row:
+                self.u32(value)
+
+    def string(self, v: str) -> None:
+        raw = str(v).encode("utf-8")
+        self.u32(len(raw))
+        self.buf += raw
+
+    def raw(self, data: bytes) -> None:
+        self.buf += data
+
+    def turn(self, quaternion) -> None:
+        """Parts of 16 bits with a sign, here 0 stands for -1 and 65535 for 1."""
+        for v in quaternion:
+            v = (v & 0xFFFF) - (0x10000 if v & 0x8000 else 0)
+            self.u16(round((v / 32767 + 1) / 2 * 65535))
+
+    def flags(self, flags: dict[str, bool]) -> None:
+        self.u32(len(flags))
+        for name, on in flags.items():
+            self.string(name)
+            self.u8(on)
+
+    def get(self) -> bytes:
+        return bytes(self.buf)
+
+
+# Switches of the client, named in its login. All of them have to be there.
+CLIENT_FLAGS = """compile_script_on_load save_metric_on_disc use_report_player use_actor_refresh_delegates enable_quest_cleanup
+ignore_actor_draw enable_actor_streaming enable_actors_on_demand enable_space_actors_unload treat_empty_name_in_script_path_as_error
+enable_scale_rotation_translation physics_60_ticks_per_second enable_rendered_backpack_icons_on_mobile enable_all_icons_as_rendered
+enable_animation_driven_jousting enable_adaptive_hoof_audio pxplayer_item_activate_item_group_migration use_new_dialog_voice_over_data
+spirv_shader_compilation use_data_driven_player_item_icon_config enable_horse_compatible_filter_in_global_shop
+enable_new_horse_sort_and_filter_options enable_gpu_particles enable_equipment_manager_dependency_check""".split()
+GAME_FLAGS = """validate_quest_update player_profile_starcoins decouple_activities_from_groups enable_mobile_machine_ban
+kick_player_on_wrong_quest_version kick_player_on_item_release_validation_fail validate_coat_and_mane_cheat
+new_slave_synchronization enable_new_equipment_system enable_checkstep""".split()
+# With the three for loading and unloading objects (enable_actor_streaming, ...) the game loads some again and
+# again, and the loading bar of the intro never ends after "skip". Memory and loading time are the same without.
+ON: set[str] = set()
+
+
+def pack(data: bytes) -> bytes:
+    """The player comes as an LZ4 block with its size in front. This one only has plain bytes in it."""
+    n, head = len(data), bytearray()
+    if n < 15:
+        head.append(n << 4)
+    else:
+        head.append(0xF0)
+        n -= 15
+        while n >= 255:
+            head.append(255)
+            n -= 255
+        head.append(n)
+    return struct.pack("<I", len(data)) + bytes(head) + data
+
+
+class Reader:
+    def __init__(self, data: bytes):
+        self.data, self.pos = data, 0
+
+    def u8(self) -> int:
+        return self.raw(1)[0]
+
+    def u32(self) -> int:
+        value, self.pos = read_varint(self.data, self.pos)
+        return value
+
+    def signed(self) -> int:
+        v = self.u32()
+        return (v >> 1) ^ -(v & 1)
+
+    def f32(self) -> float:
+        return struct.unpack("<f", self.raw(4))[0]
+
+    def string(self) -> str:
+        return self.raw(self.u32()).decode("utf-8", errors="replace")
+
+    def raw(self, n: int) -> bytes:
+        part = self.data[self.pos : self.pos + n]
+        if len(part) < n:
+            raise ValueError("message too short")
+        self.pos += n
+        return part
+
+    def rest(self) -> int:
+        return len(self.data) - self.pos
+
+
+# How the parts of a message look: i number, s number with a sign, h small number, b one byte,
+# f float, q number of 64 bits, t text. In our own (2015) form b is a number, too, except for B.
+def read_as(form: str, body: bytes) -> bytes:
+    """A message of the client in our own form."""
+    r, out = Reader(body), bytearray()
+    for part in form:
+        if part in "ih":
+            out += struct.pack("<I", r.u32() & 0xFFFFFFFF)
+        elif part == "s":
+            out += struct.pack("<i", r.signed())
+        elif part == "q":
+            out += struct.pack("<Q", r.u32())
+        elif part == "b":
+            out += struct.pack("<I", r.u8())
+        elif part == "B":
+            out.append(r.u8())
+        elif part == "f":
+            out += r.raw(4)
+        elif part == "t":
+            raw = r.raw(r.u32())
+            out += struct.pack("<I", len(raw)) + raw
+    return bytes(out)
+
+
+def write_as(form: str, body: bytes) -> bytes:
+    """Our own message in the form of the client."""
+    w, pos = Writer(), 0
+    for part in form:
+        size = {"q": 8, "B": 1}.get(part, 4)
+        raw = body[pos : pos + size]
+        pos += size
+        value = int.from_bytes(raw, "little")
+        if part == "i":
+            w.u32(value)
+        elif part == "h":
+            w.u16(value)
+        elif part == "s":
+            w.signed(struct.unpack("<i", raw)[0])
+        elif part == "q":
+            w.buf += varint(value, 64)
+        elif part in "bB":
+            w.u8(value)
+        elif part == "f":
+            w.raw(raw)
+        elif part == "t":
+            w.u32(value)
+            w.raw(body[pos : pos + value])
+            pos += value
+    return w.get()
+
+
+# Numbers of the client's messages -> our number and the parts.
+IN = {30: (41, "ibii"), 73: (61, "iiiqb"), 75: (64, "ii"), 79: (74, "iii"), 153: (132, "i"),
+      161: (148, "i"), 163: (150, "i"), 170: (154, "i"), 174: (162, "i"), 176: (163, ""), 183: (169, "i"), 71: (1065, "")}
+# Our numbers -> theirs and the parts.
+OUT = {14: (7, "i"), 62: (74, "iii"), 65: (76, "iii"), 75: (80, "iii"), 133: (154, "ii"), 1088: (33, "s"),
+       147: (160, "iff"), 149: (162, "ii"), 151: (164, "i"), 152: (166, "i"), 153: (166, "ii")}
+
+
+def incoming(typ: int, body: bytes) -> tuple[int, bytes] | None:
+    """The client's message as one of ours, None for those we do not need."""
+    if typ in (1, 6):
+        return our_type(typ), body
+    if typ in IN:
+        ours, form = IN[typ]
+        return ours, read_as(form, body)
+    r = Reader(body)
+
+    def shop(*values: int) -> tuple[int, bytes]:
+        return 45, struct.pack(f"<{len(values)}I", *values)
+
+    if typ in (34, 35):  # the price, item, place, how many, bag of which horse
+        _, item, kind, count, variant = (r.u32() for _ in range(5))
+        return shop(typ - 33, item, kind, variant, count, 0)
+    if typ in (37, 40):  # sold, thrown away
+        item, kind, count, variant = (r.u32() for _ in range(4))
+        return shop(3 if typ == 37 else 4, item, kind, variant, count)
+    if typ in (42, 43):  # moved, with 43 there was something at the new place
+        item, kind, variant = (r.u32() for _ in range(3))
+        if typ == 43:
+            r.u32()
+        return shop(5, item, kind, variant, 1, 0, r.u32(), r.u32())
+    if typ == 46:  # turned into another one: item, new item, place, how many, bag of which horse
+        item, new, kind, count, variant = (r.u32() for _ in range(5))
+        return shop(9, item, kind, variant, count, new)
+    if typ == 44:  # put on, worn before, 1 = rider or 2 = horse, place in the bag, slot, horse, bag of which horse
+        item, old = r.u32(), r.u32()
+        horse, kind, slot, number, variant = r.u8() == 2, *(r.u32() for _ in range(4))
+        return shop(6, item, kind, variant, 0, old, 1, number, horse_place(slot)) if horse else shop(6, item, kind, variant, 0, old, 0, slot)
+    if typ == 45:  # received: item, place, how many, bag of which horse
+        item, kind, count, variant = (r.u32() for _ in range(4))
+        return shop(8, item, kind, variant, count)
+    if typ == 77:
+        return 69, struct.pack("<II", r.u32(), 1)
+    if typ == 87:  # race, time (only if finished), ...
+        number, finished = r.u32(), r.u8()
+        return 80, struct.pack("<IfII", number, r.f32() if finished else 0, 1, finished)
+    if typ == 88:
+        return 83, struct.pack("<II", r.u32(), r.u8())
+    return None
+
+
+def places(body: bytes) -> tuple[list[float], list[float]]:
+    """Where the rider and the horse are. In the saddle only the horse has a place."""
+    r = Reader(body)
+    r.raw(3)
+    r.u32()
+    rider = None
+    if r.u8():
+        rider = [r.f32() for _ in range(3)]
+        for _ in range(4):
+            r.u32()
+    r.u8()
+    horse = [r.f32() for _ in range(3)]
+    return rider or horse, horse
+
+
+def outgoing(typ: int, body: bytes) -> tuple[int, bytes] | None:
+    """Our message as the client wants it, None if it has nothing like that."""
+    if typ >= 2000:  # made for this version
+        return typ - 2000, body
+    if typ in (1, 2, 3, 4, 14, 23) and typ not in OUT:
+        return TYPES[typ], body
+    if typ in OUT:
+        number, form = OUT[typ]
+        return number, write_as(form, body)
+    if typ == 70:  # place visited: went well, with a place, place
+        return 78, b"\0\1" + varint(struct.unpack_from("<I", body)[0], 16)
+    if typ == 46:
+        return 39, b""
+    return None
+
+
+def quest_answer(body: bytes, trained: int) -> bytes:
+    """Our answer to a quest: number, state, data, x and, with a finished one, all values of the player."""
+    w = Writer()
+    w.raw(write_as("ibii", body))
+    values = struct.unpack_from(f"<{(len(body) - 16) // 4}I", body, 16)
+    w.u8(bool(values))
+    if values:
+        for i, value in enumerate((*values[:11], trained, *values[11:])):
+            w.signed(value) if i == 8 else w.u32(value)
+        w.u8(0)
+        w.u32(0)  # two lists of items
+        w.u32(0)
+    return w.get()
+
+
+# The look of a new rider, the numbers are those in the scene PlayerLookManager. The fifth is
+# the make-up (0 = none), the sixth the brows (1 = none). The third is the skin, 1 (dark) to 12 (light).
+LOOK = [1, 1, 10, 1, 0, 2, 1, 1]
