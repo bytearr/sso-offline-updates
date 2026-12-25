@@ -1,15 +1,15 @@
 {
- "news": "Alte Frida-Reste im Temp-Ordner werden jetzt automatisch gelöscht",
+ "news": "Neue Version: 2025 (Client vom 03.10.2025) mit Login, Ställen, Shops, Quests und F8-Menü samt Fliegen.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "0e38781d9dc6b994b3d5ad38f90a8aa5ad3752cbc2360be718314b07c1328662",
-   "size": 15149056
+   "sha256": "69c3e82142d8d50ef5b1dd79b4a8d42998a6e345f9907cae6131fb8fb6055b7d",
+   "size": 15169536
   },
   {
    "path": "README.md",
-   "sha256": "2474b17558eaec0c991aa015df2b4788a6afee14c16a83c1091fd6cfb2e4993a",
-   "size": 29904
+   "sha256": "de69cec1097032bfa17ab61b91e7bd64eb2e619970654464a14969ad4561a7cf",
+   "size": 29926
   },
   {
    "path": "THIRD_PARTY.md",
@@ -38,23 +38,38 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "f7f7e1bf8b30b6a8c510d79d81a76c831053a119292351b363da83f0409c9bb4",
-   "size": 1040384
+   "sha256": "09a08753072737ecaf34232c8eb3a9a591ebd5409fb20f2dfc8ef1234257faff",
+   "size": 1169408
+  },
+  {
+   "path": "tools/overlay/sso_overlay64.dll",
+   "sha256": "348a4087911b0a7f751c80f9ed65121ae391b49a9f76a738d95ecb5c5a734b91",
+   "size": 1331200
+  },
+  {
+   "path": "versions/2015/trace_2025.js",
+   "sha256": "cbf4c79c2d336aa81b2deb3917060541789db98a6d32a9d312cd0941c51a4675",
+   "size": 6981
+  },
+  {
+   "path": "versions/2015/sso_2025.py",
+   "sha256": "09b2d1fd4ea1f0ee61035ec56420f254a557acbe5e092e3cd27acf16dcb989a7",
+   "size": 11653
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "f158fba1324d505d9824de69a31240ae783bad8cfa101c51737ab4213c3822cb",
-   "size": 125118
+   "sha256": "06094b453be2e1fd5809d03ab13be459f20f36c88a4ba5e245b0cd31d66e8fde",
+   "size": 159336
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
-   "sha256": "6e371eda84943a5fb58f35d5e7d85bb3cdd2cfb43307c43953da176347b441ea",
-   "size": 8055
+   "sha256": "7b6a3ded56fef2dc5b296591fae6959dccdf0eb76c80caad0e94603cc0869ab1",
+   "size": 9972
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
-   "sha256": "ee99e0b11c4151687c9f158c1382187712f7dc586158022f181a64a44120e7eb",
-   "size": 10374
+   "sha256": "e0f10857e6abc6f2d789a0feff5b8330fbc0a9d746259f134035e248a1fbbb94",
+   "size": 10888
   },
   {
    "path": "versions/2015/console_2014.py",
@@ -357,9 +372,49 @@
    "size": 8059
   },
   {
+   "path": "versions/2015/garderobe_2025.json",
+   "sha256": "bb805a026d9ac90e1a0f94eeed32486a75d281b32b224e5d401d669123911089",
+   "size": 1597076
+  },
+  {
+   "path": "versions/2015/objets_2025.json",
+   "sha256": "11fbdbd99e45073afbac9dad117ac7d8bec6f117cad5ed20b8d4a8c4b34a0f3f",
+   "size": 511809
+  },
+  {
+   "path": "versions/2015/prix_2025.json",
+   "sha256": "0dcb98a9434a9486d492e99d47fa83bb514bb934f695615de324c1e8bc8152eb",
+   "size": 1463663
+  },
+  {
+   "path": "versions/2015/quetes_2025.json",
+   "sha256": "daa1de0ddc944227e5a370f129aa2d01fd998d24903ca8a8658dbc23aeb8abe2",
+   "size": 1744750
+  },
+  {
+   "path": "versions/2015/chevaux_vente_2025.json",
+   "sha256": "ba475c8c71989b71c18e234d9e389a63bc7035b16fe9410a5db806a907d5f7ba",
+   "size": 217778
+  },
+  {
+   "path": "versions/2015/locations_2025.json",
+   "sha256": "69e05a1047bfa88637bfbf7ca0a70e5e2b8f1aef23116918afab1b4287cf6d3b",
+   "size": 9304
+  },
+  {
+   "path": "versions/2015/achievements_2025.json",
+   "sha256": "050d145008c45baa4fb6d5a028c9f40e65c40c7dc274c86ee50b4feae99e4600",
+   "size": 1219
+  },
+  {
+   "path": "versions/2015/competitions_2025.json",
+   "sha256": "7238be0e5d79754208262787e03b29ce318ced7a29a04244605da1e6a40498a2",
+   "size": 13255
+  },
+  {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "0e38781d9dc6b994b3d5ad38f90a8aa5ad3752cbc2360be718314b07c1328662",
-   "size": 15149056
+   "sha256": "69c3e82142d8d50ef5b1dd79b4a8d42998a6e345f9907cae6131fb8fb6055b7d",
+   "size": 15169536
   }
  ]
 }

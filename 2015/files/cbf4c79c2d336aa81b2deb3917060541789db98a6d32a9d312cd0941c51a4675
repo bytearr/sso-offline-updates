@@ -1,0 +1,169 @@
+'use strict';
+// What lancer_jeu_2014.py puts into the game of 2025. It has 64 bits, so nothing of trace_2014.js fits.
+// The F8 menu (tools/overlay) finds its way in the game by itself.
+
+const UDP_HOST = '127.0.0.1';
+const UDP_PORT = 18974;
+const HTTP_PORT = 28080;
+const WINDOW = null; // [width, height, without a frame], set by lancer_jeu_2014.py
+const USER_FOLDER = null; // the folder of the game, set by lancer_jeu_2014.py
+
+const kept = []; // texts the game still reads after a hook
+function wide(text) { const p = Memory.allocUtf16String(text); kept.push(p); return p; }
+function plain(text) { const p = Memory.allocUtf8String(text); kept.push(p); return p; }
+const LOCAL_WIDE = wide('127.0.0.1');
+const LOCAL = plain('127.0.0.1');
+
+function log(line) { send({ type: 'log', line: String(line) }); }
+
+function exported(module, name) {
+  const found = Process.findModuleByName(module) || Module.load(module);
+  return found.findExportByName(name);
+}
+
+function hook(module, names, callbacks) {
+  for (const name of names) {
+    const address = exported(module, name);
+    if (address) Interceptor.attach(address, callbacks(name));
+  }
+}
+
+// ---- Only our own server: no Star Stable, no crash reports, no statistics. ----
+function own(host) { return !host || host === '127.0.0.1' || host === 'localhost' || host === '0.0.0.0' || host === '::1' || host === UDP_HOST; }
+
+function keepLocalNames() {
+  hook('ws2_32.dll', ['getaddrinfo', 'GetAddrInfoExA', 'gethostbyname'], () => ({
+    onEnter(args) { if (!args[0].isNull() && !own(args[0].readUtf8String())) args[0] = LOCAL; }
+  }));
+  hook('ws2_32.dll', ['GetAddrInfoW', 'GetAddrInfoExW'], () => ({
+    onEnter(args) { if (!args[0].isNull() && !own(args[0].readUtf16String())) args[0] = LOCAL_WIDE; }
+  }));
+  hook('winhttp.dll', ['WinHttpConnect'], () => ({
+    onEnter(args) {
+      const host = args[1].readUtf16String();
+      if (own(host)) return;
+      log('kept away from ' + host);
+      args[1] = LOCAL_WIDE;
+      args[2] = ptr(9); // nobody listens there
+    }
+  }));
+  hook('wininet.dll', ['InternetConnectW', 'InternetConnectA'], (name) => ({
+    onEnter(args) {
+      if (own(name.endsWith('W') ? args[1].readUtf16String() : args[1].readUtf8String())) return;
+      args[1] = name.endsWith('W') ? LOCAL_WIDE : LOCAL;
+      args[2] = ptr(9);
+    }
+  }));
+}
+
+// A socket address that is not ours becomes a closed port of this PC.
+const nowhere4 = Memory.alloc(16);
+nowhere4.writeByteArray([2, 0, 0, 9, 127, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+const nowhere6 = Memory.alloc(28);
+nowhere6.writeByteArray([23, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
+function allowed(address) {
+  if (address.isNull()) return address;
+  const family = address.readU16();
+  if (family === 2) {
+    const host = [4, 5, 6, 7].map(i => address.add(i).readU8()).join('.');
+    return host.startsWith('127.') || host === '0.0.0.0' || host === UDP_HOST ? address : nowhere4;
+  }
+  if (family === 23) {
+    const bytes = new Uint8Array(address.add(8).readByteArray(16));
+    return bytes.slice(0, 15).every(b => b === 0) ? address : nowhere6;
+  }
+  return address;
+}
+function keepLocalSockets() {
+  hook('ws2_32.dll', ['connect', 'WSAConnect'], () => ({ onEnter(args) { args[1] = allowed(args[1]); } }));
+  hook('ws2_32.dll', ['sendto'], () => ({ onEnter(args) { args[4] = allowed(args[4]); } }));
+  hook('ws2_32.dll', ['WSASendTo'], () => ({ onEnter(args) { args[5] = allowed(args[5]); } }));
+}
+
+// ---- Its own settings: today's Star Stable keeps its in %LOCALAPPDATA%\Star Stable. ----
+function keepOwnSettings() {
+  if (!USER_FOLDER) return;
+  const memory = new NativeFunction(exported('ole32.dll', 'CoTaskMemAlloc'), 'pointer', ['size_t']);
+  const LOCAL_APP_DATA = 0xf1b32785;
+  hook('shell32.dll', ['SHGetKnownFolderPath'], () => ({
+    onEnter(args) { this.out = args[0].readU32() === LOCAL_APP_DATA ? args[3] : null; },
+    onLeave(result) {
+      if (!this.out) return;
+      const text = memory(USER_FOLDER.length * 2 + 2);
+      text.writeUtf16String(USER_FOLDER);
+      this.out.writePointer(text);
+      result.replace(ptr(0));
+    }
+  }));
+}
+
+// No other programs (crash reporter) and no web pages.
+function stayAlone() {
+  for (const name of ['CreateProcessW', 'CreateProcessA'])
+    Interceptor.replace(exported('kernel32.dll', name), new NativeCallback(() => 0, 'int',
+      ['pointer', 'pointer', 'pointer', 'pointer', 'int', 'uint', 'pointer', 'pointer', 'pointer', 'pointer']));
+  for (const name of ['ShellExecuteW', 'ShellExecuteA'])
+    Interceptor.replace(exported('shell32.dll', name), new NativeCallback(() => ptr(33), 'pointer',
+      ['pointer', 'pointer', 'pointer', 'pointer', 'pointer', 'int']));
+}
+
+// ---- The window: same as in trace_2014.js. ----
+let gameWindow = ptr(0);
+function keepWindow() {
+  const main = Process.mainModule;
+  const DISPLAY_MODE = 0x6609f0;
+  const [width, height, full] = WINDOW || [1366, 768, 0];
+  const popup = ptr('0x90000000'); // no frame, visible
+  const cover = (args, at) => [0, 0, width, height].forEach((value, i) => { args[at + i] = ptr(value); });
+  Interceptor.attach(exported('user32.dll', 'CreateWindowExA'), {
+    onEnter(args) {
+      const style = args[3].toUInt32();
+      this.main = gameWindow.isNull() && (style === 0x00cf0000 || style === 0x000a0000) && args[9].isNull();
+      if (!this.main || !full) return;
+      args[3] = popup;
+      cover(args, 4);
+    },
+    onLeave(window) { if (this.main) gameWindow = ptr(window.toString()); }
+  });
+  if (full) {
+    Interceptor.attach(exported('user32.dll', 'GetSystemMetrics'), {
+      onEnter(args) { this.frame = gameWindow.isNull() && [4, 7, 8, 32, 33].includes(args[0].toInt32()); },
+      onLeave(size) { if (this.frame) size.replace(ptr(0)); }
+    });
+    Interceptor.attach(exported('user32.dll', 'SetWindowLongA'), {
+      onEnter(args) { if (!gameWindow.isNull() && args[0].equals(gameWindow) && args[1].toInt32() === -16) args[2] = popup; }
+    });
+  }
+  // The game sizes its window like the screen; while it does, the screen has the wanted size.
+  let busy = false;
+  Interceptor.attach(main.base.add(DISPLAY_MODE), {
+    onEnter() { busy = true; },
+    onLeave() { busy = false; }
+  });
+  Interceptor.attach(exported('user32.dll', 'EnumDisplaySettingsA'), {
+    onEnter(args) { this.mode = args[2]; },
+    onLeave() {
+      if (!busy) return;
+      this.mode.add(108).writeU32(width);
+      this.mode.add(112).writeU32(height);
+    }
+  });
+  Interceptor.attach(exported('user32.dll', 'SetWindowPos'), {
+    onEnter(args) {
+      if (gameWindow.isNull() || !args[0].equals(gameWindow)) return;
+      if (full) cover(args, 2);
+      else if (busy) args[6] = ptr(args[6].toInt32() | 2); // stays in the middle of the screen
+    }
+  });
+}
+
+rpc.exports = {
+  load(path) { Module.load(path); }, // the in-game F8 overlay (tools/overlay)
+};
+
+keepLocalNames();
+keepLocalSockets();
+keepOwnSettings();
+stayAlone();
+keepWindow();
+log('trace_2025 hooks installed');
