@@ -1,10 +1,10 @@
 {
- "news": "2025: Der Überspringen-Button im Intro funktioniert, und neue Reiter starten mit hellerer Haut.",
+ "news": "Die Vorschau unter Anpassen läuft auf langsamen PCs deutlich flüssiger.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "71d6b8c97502e2ddbcb46eb6f076d119ae834b3d7251ecabd2e063a0ea274c4e",
-   "size": 15169536
+   "sha256": "5013a36084f7be040954d795315b3f67b0835c522adf9042ee951d011e1263fb",
+   "size": 15168512
   },
   {
    "path": "README.md",
@@ -413,8 +413,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "71d6b8c97502e2ddbcb46eb6f076d119ae834b3d7251ecabd2e063a0ea274c4e",
-   "size": 15169536
+   "sha256": "5013a36084f7be040954d795315b3f67b0835c522adf9042ee951d011e1263fb",
+   "size": 15168512
   }
  ]
 }
