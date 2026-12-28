@@ -1,0 +1,82 @@
+"""The mailbox: letters lie in the save under "mail", the server writes them itself.
+
+A letter: id, sort (4 = plain text from the game, 0 = from a player), from, subject, text,
+shillings (attached), claimed, read. The game asks for the whole list once after the login.
+"""
+from __future__ import annotations
+
+import struct
+
+import sso_events
+
+WELCOME = ("James", "Willkommen auf Jorvik!",
+           "Hallo und schön, dass du da bist!\n\nDas hier ist dein eigener Briefkasten. Zum Start liegen 200 "
+           "Jorvik-Schilling für dich dabei.\n\nViel Spaß beim Reiten!\nJames")
+EVENT = ("James", "{name}",
+         "Auf Jorvik ist etwas los: {name}!\n\nSchau dich um, es gibt bestimmt etwas zu entdecken. "
+         "Damit du dir etwas Schönes kaufen kannst, liegen 100 Jorvik-Schilling dabei.\n\nJames")
+FROM_GAME, FROM_PLAYER = 4, 0
+SHILLINGS = 2  # what is attached: 0 nothing, 1 an item, 2 Jorvik shillings
+LIMIT = 50
+DAYS = 30  # shown next to a letter: how long it stays
+
+
+def letters(save: dict) -> list[dict]:
+    return save.setdefault("mail", [])
+
+
+def add(save: dict, sender: str, subject: str, text: str, sort: int = FROM_GAME, shillings: int = 0) -> dict:
+    number = int(save.get("mail_number") or 0) + 1
+    save["mail_number"] = number
+    letter = {"id": number, "sort": sort, "from": sender, "subject": subject, "text": text,
+              "shillings": shillings, "claimed": False, "read": False}
+    letters(save).insert(0, letter)
+    del letters(save)[LIMIT:]
+    return letter
+
+
+def deliver(save: dict, version: int) -> bool:
+    """The letters of the game: one at the start and one for each festival. True if something new came."""
+    got = save.setdefault("mail_got", [])
+    event = sso_events.chosen(version)[0]
+    new = [key for key in ("welcome", event) if key and key not in got]
+    for key in new:
+        if key == "welcome":
+            add(save, *WELCOME, shillings=200)
+        else:
+            sender, subject, text = (part.format(name=dict(sso_events.EVENTS["titles"]).get(key, key.capitalize())) for part in EVENT)
+            add(save, sender, subject, text, shillings=100)
+        got.append(key)
+    return bool(new)
+
+
+def find(save: dict, number: int) -> dict | None:
+    return next((letter for letter in letters(save) if letter["id"] == number), None)
+
+
+def values(letter: dict, name: str) -> tuple:
+    """The fields of a letter in the order of every version."""
+    money = int(letter.get("shillings") or 0)
+    return (letter["id"], letter["sort"], 0, letter["from"], letter["subject"], letter["text"].replace("{player}", name),
+            SHILLINGS if money else 0, money, int(bool(letter["claimed"])), DAYS, int(bool(letter["read"])))
+
+
+def _text(text: str) -> bytes:
+    raw = text.encode("utf-8")
+    return struct.pack("<I", len(raw)) + raw
+
+
+def notice(letter: dict, name: str) -> bytes:
+    """A letter that arrives while the game runs, up to 2020: the same fields, the numbers with four bytes."""
+    number, sort, sender, *texts, kind, amount, claimed, last, _ = values(letter, name)
+    return struct.pack("<III", number, sort, sender) + b"".join(map(_text, texts)) + struct.pack("<IIII", kind, amount, claimed, last)
+
+
+def packed(save: dict, name: str) -> bytes:
+    """The list for the versions up to 2020; texts are UTF-8 with their length in front."""
+    out = struct.pack("<H", len(letters(save)))
+    for letter in letters(save):
+        number, sort, sender, *texts, kind, amount, claimed, last, read = values(letter, name)
+        out += struct.pack("<IBI", number, sort, sender)
+        out += b"".join(map(_text, texts)) + struct.pack("<BHBHB", kind, min(amount, 65535), claimed, last, read)
+    return out

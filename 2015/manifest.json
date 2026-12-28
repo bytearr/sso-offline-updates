@@ -1,15 +1,15 @@
 {
- "news": "Die Vorschau unter Anpassen läuft auf langsamen PCs deutlich flüssiger.",
+ "news": "Feste im Launcher auswählbar (Weihnachten und Neujahr mit Schnee), Postfach geht, Brücke von Baumeister Donald, Stall betreten, Ferdinands Pferdemarkt immer offen, Event-Pferde und Wolkenreich, Trailblazer-Track und Kleidung in 2025",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "5013a36084f7be040954d795315b3f67b0835c522adf9042ee951d011e1263fb",
-   "size": 15168512
+   "sha256": "72fa2b978cc555e100d9fd1cbcfe9135d253e876a241ecc2b07f6f8aa9495f21",
+   "size": 15177216
   },
   {
    "path": "README.md",
-   "sha256": "de69cec1097032bfa17ab61b91e7bd64eb2e619970654464a14969ad4561a7cf",
-   "size": 29926
+   "sha256": "c193e5d2b676ee53e23268694de42a5915229b0bbe7ddc4d331452fac30a64fb",
+   "size": 29930
   },
   {
    "path": "THIRD_PARTY.md",
@@ -38,28 +38,28 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "09a08753072737ecaf34232c8eb3a9a591ebd5409fb20f2dfc8ef1234257faff",
-   "size": 1169408
+   "sha256": "d1dbec32f9514be7cc135ec125e3ddca970d938e9bb05cd8b2b4400e611075de",
+   "size": 1178624
   },
   {
    "path": "tools/overlay/sso_overlay64.dll",
-   "sha256": "348a4087911b0a7f751c80f9ed65121ae391b49a9f76a738d95ecb5c5a734b91",
-   "size": 1331200
+   "sha256": "b6a5b6314058c275f5e6fbb45f4a48d9b67d3a449876985a0652c6409bfbcc26",
+   "size": 1340928
   },
   {
    "path": "versions/2015/trace_2025.js",
-   "sha256": "cbf4c79c2d336aa81b2deb3917060541789db98a6d32a9d312cd0941c51a4675",
-   "size": 6981
+   "sha256": "59ba44b9886742aacb03dd9785bb7af79ea745151586891f65331e8f1bd31377",
+   "size": 10183
   },
   {
    "path": "versions/2015/sso_2025.py",
-   "sha256": "8fdc6ecead2e2a41dd9420e58c7fbc42a76a9175fb4d7cbec9165be9e3aa01e5",
-   "size": 11859
+   "sha256": "0a3d27cb5e44762cb37849ef4e99d5e9a853b44761c818da00562f989a303b32",
+   "size": 13135
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "06094b453be2e1fd5809d03ab13be459f20f36c88a4ba5e245b0cd31d66e8fde",
-   "size": 159336
+   "sha256": "4e7060f38b2df8988bcf536b21e5e73d745896f881a1650c09770e75fa503a25",
+   "size": 168543
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -68,8 +68,38 @@
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
-   "sha256": "e0f10857e6abc6f2d789a0feff5b8330fbc0a9d746259f134035e248a1fbbb94",
-   "size": 10888
+   "sha256": "998669ec378aae8c215da245dc904b11116cf2686099f9d2540340ffaba30c41",
+   "size": 11219
+  },
+  {
+   "path": "versions/2015/sso_events.py",
+   "sha256": "b7177a96dcf1b79f6c9b11724d7084114563d45b80de88cd54be3abe6688ef2c",
+   "size": 3803
+  },
+  {
+   "path": "versions/2015/events.json",
+   "sha256": "980def6c72ec8981814c44752a0c4ef987b2c56b618240973fa99eb3fd181267",
+   "size": 10124
+  },
+  {
+   "path": "versions/2015/sso_snow.py",
+   "sha256": "309d1dada05c6bd9ca785d823ea71dca8855fb3a2f703ad7ce6f18b3aeff760e",
+   "size": 4411
+  },
+  {
+   "path": "versions/2015/sso_mail.py",
+   "sha256": "aa9acff4545c489dd1f099266463e78c47d51c07933def1b8081e3944021cc9b",
+   "size": 3686
+  },
+  {
+   "path": "versions/2015/daily_quests.json",
+   "sha256": "e7d7b1762c82ad0ab060baac2ba0d3aac228619ec0d3656f7e7180dcbe9312a4",
+   "size": 11132
+  },
+  {
+   "path": "versions/2015/stable_rooms.json",
+   "sha256": "8fd3ae0dcbfeb2e6560dd97d1e0e3dfeda85244841bb362660dd9575d048ec58",
+   "size": 29127
   },
   {
    "path": "versions/2015/console_2014.py",
@@ -83,8 +113,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "66a490fdb9e349b9cba14a3dec8f575e08fa4500be8e5ddee8716dde6469798e",
-   "size": 21505
+   "sha256": "410c675688a25445bd09e69848b30db974180e0ea31ac84a7e68fadfa434c29a",
+   "size": 23643
   },
   {
    "path": "versions/2015/objets_2015.json",
@@ -413,8 +443,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "5013a36084f7be040954d795315b3f67b0835c522adf9042ee951d011e1263fb",
-   "size": 15168512
+   "sha256": "72fa2b978cc555e100d9fd1cbcfe9135d253e876a241ecc2b07f6f8aa9495f21",
+   "size": 15177216
   }
  ]
 }
