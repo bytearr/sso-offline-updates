@@ -2217,7 +2217,8 @@ def cheat(query: dict) -> dict:
         wanted = query["quests"].strip().lower()
         ids = [q for q in states if states[q] != 5] if not wanted else [
             q for q in QUESTS if wanted == str(q) or wanted in str((QUESTS[q] or {}).get("nom") or "").lower()]
-        state["quests"] = [(q, states.get(q, 0), quest_path(q)) for q in ids[:60] if quest_path(q)]
+        ids = sorted((q for q in ids if quest_path(q)), key=lambda q: states.get(q, 0) not in (2, 3, 4))  # the running ones on top
+        state["quests"] = [(q, states.get(q, 0), quest_path(q)) for q in ids[:60]]
     if "items" in query:
         wanted = query["items"].strip().lower()
         state["items"] = [n for n in OBJECT_IDS if wanted in n.lower()][:80] if wanted else []
@@ -3031,6 +3032,8 @@ MAKEUP_BAG = 6
 LOOK_PRICES = {1: 60, 3: 60, 2: 60, 5: 30, 6: 30, 7: 30}  # place in the look -> star coins, in the order of message 226
 HORSE_MOOD_PRICE = 5  # star coins, from the game's own window
 HORSE_NAME_PRICE = 65
+MOMENT_FIRST, MOMENT_AGAIN = 180, 1800  # seconds between two shared moments with the horse
+MOMENT_XP = 50  # not known either
 HORSE_CARE_XP = 25  # for each of the four things; what the real server gave is not known
 
 
@@ -3111,6 +3114,19 @@ def handle_mail(addr, client, typ: int, body: bytes) -> None:
             w.signed(save["shillings"])
             send_msg(addr, client, 2151, w.get(), flags=0x01)
     write_save(save)
+
+
+def offer_moment(addr, client) -> None:
+    """Now and then the horse wants attention (the purple heart), its answer is 229."""
+    now = time.monotonic()
+    if now < client.setdefault("moment", now + MOMENT_FIRST):
+        return
+    client["moment"] = now + 5
+    number = int(ridden_horse(load_save())["number"])
+    if number != client.get("moment_horse"):  # it counts for one horse only
+        client["moment_horse"] = number
+        send_msg(addr, client, 2228, struct.pack("<I", number), flags=0x01)
+        log(f"horse {number} wants attention")
 
 
 def handle_2025(addr, client, typ: int, body: bytes) -> bool:
@@ -3308,6 +3324,30 @@ def handle_2025(addr, client, typ: int, body: bytes) -> bool:
         w.u8(0)
         w.u8(int(save.get("care_days") or 0) > 0)
         send_msg(addr, client, 2060, w.get(), flags=0x01)
+    elif typ == 229:  # a shared moment with the horse
+        number = r.u32()
+        if number != client.get("moment_horse"):
+            return True
+        client["moment"], client["moment_horse"] = time.monotonic() + MOMENT_AGAIN, None
+        horse = ridden_horse(save, number)
+        horse["trained"] = trained_level(horse)
+        horse["xp"] = int(horse.get("xp") or 0) + MOMENT_XP
+        horse["level"] = horse_level_for_xp(horse["xp"])
+        write_save(save)
+        log(f"shared moment with horse {number}, now {horse['xp']} points")
+        for value in (number, horse["xp"], horse["level"], horse_xp_for_level(horse["level"]), horse_xp_for_level(horse["level"] + 1)):
+            w.u32(value)
+        send_msg(addr, client, 2230, w.get(), flags=0x01)
+    elif typ == 232:  # a treat for the mood: horse, new mood, bag, place, item
+        number, mood, bag, place, item = (r.u32() for _ in range(5))
+        horse = ridden_horse(save, number)
+        horse_care(save, horse)["mood"] = min(7, mood)
+        remove_item(save, item, place, bag)
+        write_save(save)
+        log(f"horse {number} mood {mood} by item {item}")
+        for value in (USER_ID, number, min(7, mood), item):
+            w.u32(value)
+        send_msg(addr, client, 2233, w.get(), flags=0x01)
     elif typ == 63:  # another name for the ridden horse
         name = f"{r.string()} {r.string()}".strip()
         horse = ridden_horse(save)
@@ -3519,6 +3559,8 @@ def _handle_message_locked(addr, client, parsed: dict) -> None:
     if VERSION >= 202510:
         if theirs == 0:  # still there? every half second
             send_msg(addr, client, 2000, b"", flags=0)
+            if not client.get("second"):
+                offer_moment(addr, client)
             return
         if client.get("second"):
             if theirs == 157 and parsed.get("seq") == 0:  # its first message: the client counts anew
@@ -3927,7 +3969,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/cheat":
             # F8 menu, see cheat(); format=text is the line format the in-game overlay reads
-            query = dict(parse_qsl(urlparse(self.path).query))
+            query = dict(parse_qsl(urlparse(self.path).query, keep_blank_values=True))  # quests= asks for the running ones
             try:
                 with state_lock:
                     state = cheat(query)

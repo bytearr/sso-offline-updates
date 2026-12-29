@@ -1,5 +1,5 @@
 {
- "news": "Alle Urpferde stehen in 2020 beim Händler. In 2025 gehen die Reisen nach Pandoria, Epona, Steinkreis, Wolkenreich und in den Zirkus, und dein Pferd will ab und zu kuscheln (gibt Pferde-XP). Vorschau im Launcher: Zügel, Taschen und Ausrüstung sitzen richtig.",
+ "news": "Die laufenden Quests stehen jetzt wirklich im F8-Menü. Alle Urpferde stehen in 2020 beim Händler. In 2025 gehen die Reisen nach Pandoria, Epona, Steinkreis, Wolkenreich und in den Zirkus, und dein Pferd will ab und zu kuscheln (gibt Pferde-XP). Vorschau im Launcher: Zügel, Taschen und Ausrüstung sitzen richtig.",
  "files": [
   {
    "path": "SSO.exe",
@@ -38,12 +38,12 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "1eda1391d2128c79f1a53a273b8cb8af7cd1fdf0d173428b9aa6fee2c88b8482",
+   "sha256": "bb07763d0202b35891ae1fe1b5a7032c12bd5026de37d6317b1c3b06fc137b96",
    "size": 1186816
   },
   {
    "path": "tools/overlay/sso_overlay64.dll",
-   "sha256": "14ccd95c4601d3b5e7ef8cc58f2a1ace036e52593551eb589dd6c1760e8a031e",
+   "sha256": "a126dee7d967aaf2ce510ec265bc42886e40684b7cfcba966ba43442ce195341",
    "size": 1350656
   },
   {
@@ -58,8 +58,8 @@
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "788ec2fbb6ac04e401b6c0cadac46a5657f7a11f9162373eb02b7f2fc5da6b92",
-   "size": 172774
+   "sha256": "10645bcdef2381464dadacf99b8e88d54a631c09109ce21e3e7ad12824093b5f",
+   "size": 172950
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
