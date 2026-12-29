@@ -1,5 +1,5 @@
 {
- "news": "Feste im Launcher auswählbar (Weihnachten und Neujahr mit Schnee), Postfach geht, Brücke von Baumeister Donald, Stall betreten, Ferdinands Pferdemarkt immer offen, Event-Pferde und Wolkenreich, Trailblazer-Track und Kleidung in 2025",
+ "news": "Schnee auf Bäumen, Gras und Bergen (2014 bis 2020). Clubs behalten ihren ganzen Namen, alte Clubs werden repariert. Du startest wieder dort, wo du aufgehört hast. Tempo und Pferdewerte bleiben eingestellt. Der Zirkus-Himmel verschwindet beim Verlassen. Neu im F8-Menü unter Pferde: Urpferde spawnen.",
  "files": [
   {
    "path": "SSO.exe",
@@ -38,13 +38,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "d1dbec32f9514be7cc135ec125e3ddca970d938e9bb05cd8b2b4400e611075de",
-   "size": 1178624
+   "sha256": "003933a30e9d45839653eb9162fc0c618baeac3466d3b7aae8cfa8f1ff497831",
+   "size": 1183232
   },
   {
    "path": "tools/overlay/sso_overlay64.dll",
-   "sha256": "b6a5b6314058c275f5e6fbb45f4a48d9b67d3a449876985a0652c6409bfbcc26",
-   "size": 1340928
+   "sha256": "b7a1931922fdddcdee5b1cf56fcc29ab60cce968650aa4fdd566eb403e969128",
+   "size": 1346048
   },
   {
    "path": "versions/2015/trace_2025.js",
@@ -58,8 +58,8 @@
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "4e7060f38b2df8988bcf536b21e5e73d745896f881a1650c09770e75fa503a25",
-   "size": 168543
+   "sha256": "a84e3ac84eff48cd3e34e6d929cf9f33f6c0839070764a29ca925b5741e3a624",
+   "size": 170717
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -73,8 +73,8 @@
   },
   {
    "path": "versions/2015/sso_events.py",
-   "sha256": "b7177a96dcf1b79f6c9b11724d7084114563d45b80de88cd54be3abe6688ef2c",
-   "size": 3803
+   "sha256": "a2a1a9557b36d5dc128b6fa7e1a042470c2dcf2c9d59feb565f8a89e4c31e390",
+   "size": 3990
   },
   {
    "path": "versions/2015/events.json",
@@ -83,8 +83,8 @@
   },
   {
    "path": "versions/2015/sso_snow.py",
-   "sha256": "309d1dada05c6bd9ca785d823ea71dca8855fb3a2f703ad7ce6f18b3aeff760e",
-   "size": 4411
+   "sha256": "189bcbc8d22d22add269065c208aa1dc28515a811e5cc9cbbc7aa4435eb06991",
+   "size": 12409
   },
   {
    "path": "versions/2015/sso_mail.py",
@@ -113,8 +113,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "410c675688a25445bd09e69848b30db974180e0ea31ac84a7e68fadfa434c29a",
-   "size": 23643
+   "sha256": "e9c8e2add702c45d9d7dbb6912d7df5f3e379bd161e4422c2d2828373a5bcf68",
+   "size": 23808
   },
   {
    "path": "versions/2015/objets_2015.json",

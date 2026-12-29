@@ -5,6 +5,7 @@ const UDP_PORT = 18974;
 const HTTP_PORT = 28080;
 const WINDOW = null; // [width, height, without a frame], set by lancer_jeu_2014.py
 const MASTER_VOLUME = null; // 0 to 1, filled in by lancer_jeu_2014.py
+const SNOW = null; // winter: ground texture -> file with snow, see sso_snow.py, set by lancer_jeu_2014.py
 const LOG_URL = 'http://127.0.0.1:28080/api/trace';
 
 function log(line) {
@@ -563,6 +564,58 @@ function hookOwnChatBubble() {
   });
 }
 
+// In winter the ground is white: other files are opened for its textures. In an archive they lie behind its end,
+// what the game reads there comes from another file.
+function hookSnow() {
+  const kernel = (name) => exportAddr('kernel32.dll', name);
+  const seek = new NativeFunction(kernel('SetFilePointerEx'), 'int', ['pointer', 'int64', 'pointer', 'int']);
+  const archives = new Map();
+  const loaded = {}; // the same archive is opened more than once
+  for (const [api, read, alloc] of [['CreateFileA', 'readAnsiString', 'allocAnsiString'], ['CreateFileW', 'readUtf16String', 'allocUtf16String']]) {
+    Interceptor.attach(kernel(api), {
+      onEnter(args) {
+        if (args[0].isNull()) return;
+        const file = args[0][read]();
+        const name = file ? file.replace(/^.*[\\/]/, '').toLowerCase() : '';
+        this.behind = SNOW.behind[name];
+        const snow = SNOW.files[name];
+        if (!snow || file === snow) return;
+        this.path = Memory[alloc](snow);
+        args[0] = this.path;
+      },
+      onLeave(handle) {
+        if (handle.toInt32() === -1) return;
+        if (this.behind) {
+          const [end, file] = this.behind;
+          loaded[file] = loaded[file] || new Uint8Array(File.readAllBytes(file));
+          archives.set(handle.toString(), [end, loaded[file]]);
+        }
+        else archives.delete(handle.toString());
+      },
+    });
+  }
+  if (!Object.keys(SNOW.behind).length) return;
+  Interceptor.attach(kernel('ReadFile'), {
+    onEnter(args) {
+      this.archive = archives.get(args[0].toString());
+      if (!this.archive) return;
+      const now = Memory.alloc(8);
+      seek(args[0], 0, now, 1);
+      this.at = now.readS64().toNumber() - this.archive[0];
+      this.handle = args[0]; this.buffer = args[1]; this.size = args[2].toUInt32(); this.count = args[3];
+    },
+    onLeave(retval) {
+      if (!this.archive || this.at < 0) return;
+      const part = this.archive[1].slice(this.at, this.at + this.size);
+      this.buffer.writeByteArray(part.buffer);
+      if (!this.count.isNull()) this.count.writeU32(part.length);
+      seek(this.handle, part.length, NULL, 1);
+      retval.replace(ptr(1));
+    },
+  });
+}
+
+if (SNOW) hookSnow();
 hookSendto();
 hookRecvfrom();
 hookConnect();

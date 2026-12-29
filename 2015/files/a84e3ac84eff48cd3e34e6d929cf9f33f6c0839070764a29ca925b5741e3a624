@@ -17,6 +17,8 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qsl
 
 import sso_2025
+import sso_events
+import sso_mail
 import sso_proto_2014
 from sso_proto_2014 import (
     Reader,
@@ -81,7 +83,8 @@ sso_proto_2014.after_timer, sso_proto_2014.after_sequence = (12, 0) if VERSION >
 sso_proto_2014.long_header = VERSION >= 202012
 sso_proto_2014.compact = VERSION >= 202510
 # The number went up by one each week. A lower one hides goods and quests that were out by then.
-CONTENT_VERSION = {201602: 218, 201702: 269, 201710: 306, 201809: 353, 201905: 389, 202012: 470, 202510: 731}.get(VERSION, 200)
+# The week also decides which festival is on and whether the horse market is open, see sso_events.py.
+CONTENT_VERSION = sso_events.week(VERSION, 200)
 LISTS = {201602: "2016", 201702: "2017", 201710: "2017-10", 201809: "2018", 201905: "2019", 202012: "2020", 202510: "2025"}.get(VERSION, "2015")  # game data lists; 2014 only has things 2015 has too
 # Item definitions extracted from the game's Data/Manager.pxo: item id -> object name.
 OBJECT_NAMES_PATH = ROOT / f"objets_{LISTS}.json"
@@ -91,11 +94,13 @@ SALE_HORSES_PATH = ROOT / f"chevaux_vente_{LISTS}.json"
 WARDROBE_PATH = ROOT / f"garderobe_{'2014' if VERSION < 201500 else LISTS}.json"
 LOCATIONS_PATH = ROOT / f"locations_{LISTS}.json"
 ACHIEVEMENTS_PATH = ROOT / f"achievements_{LISTS}.json"
+DAILY_PATH = ROOT / "daily_quests.json"  # first to last number, for this version and all before
 OBJECT_NAMES: dict[int, str] = {}
 OBJECT_NAMES_SET: set[str] = set()
 OBJECT_IDS: dict[str, int] = {}
 PRICES: dict[int, dict] = {}
 QUESTS: dict[int, dict] = {}
+DAILY: set[int] = set()  # quests that are back the next day
 SALE_HORSES: dict = {}
 WARDROBE: dict = {}  # what the launcher offers: "slots" ("1" coats, "14" manes) and the breeds' bodies in "races"
 # Location ids from Data/Manager.pxo (type-158 records): id -> name (199 entries).
@@ -286,8 +291,13 @@ def load_item_data() -> None:
     for k, v in _load_json_dict(QUESTS_PATH).items():
         try:
             QUESTS[int(k)] = v
+            # The two were mixed up when the files were made: quests without a faction pay "reputation".
+            v["argent"], v["reputation"] = v.get("reputation", 0), v.get("argent", 0)
         except (TypeError, ValueError):
             continue
+    lists = sorted((int(k), v) for k, v in _load_json_dict(DAILY_PATH).items())
+    for first, last in next((v for version, v in lists if version >= VERSION), []):
+        DAILY.update(range(first, last + 1))
     SALE_HORSES = _load_json_dict(SALE_HORSES_PATH)
     WARDROBE = _load_json_dict(WARDROBE_PATH)
     LOCATIONS = {}
@@ -357,7 +367,7 @@ def _normalize_save(save: dict) -> None:
                     points = int(points)
                 except (TypeError, ValueError):
                     continue
-                rep_list.append({"faction": int(faction), "points": points, "level": rep_level(points)})
+                rep_list.append({"faction": int(faction), "points": points, "level": rep_level(points, int(faction))})
             save["reputations"] = rep_list
         else:
             save["reputations"] = []
@@ -373,6 +383,13 @@ def _normalize_save(save: dict) -> None:
         home = int(save.get("ecurie") or 0) or HOME_STABLE_DEFAULT
     save["home_stable"] = home
     save["ecurie"] = home  # both fields always carry the same home stable id
+    club = save.get("club")
+    if club and VERSION < 202510 and "words" not in club:  # until 2026-12-29 the last word of the name was taken for the message
+        count, texts = CLUB_NAME_PARTS - 1, list(club.get("texts") or []) + [""] * 2
+        if (texts[1] or count == 2) and all(len(word) <= 20 and " " not in word for word in texts[:count]):
+            club["name"] = " ".join(word for word in [club.get("name") or "", *texts[:count]] if word)
+            club["texts"] = texts[count:]
+        club["words"] = 3
     disc = save.get("discovered")
     norm_disc = []
     if isinstance(disc, list):
@@ -489,18 +506,23 @@ def current_horse(save: dict) -> dict:
 
 
 REP_LEVEL_POINTS = (500, 1500, 3000, 6000)
+MAX_REPUTATION = 65535 if VERSION < 202510 else 999999  # a short number before
 TRANSPORT_ITEM = 4873
 APPEARANCE_ITEM = 4870
 REPUTATION_BUY_ITEM = 2188
 SLEEP_OVER_ITEM = 1372
 
 
-def rep_level(points: int) -> int:
-    level = 0
-    for threshold in REP_LEVEL_POINTS:
-        if points >= threshold:
-            level += 1
-    return level
+def level_points(faction: int) -> list[int] | tuple[int, ...]:
+    """Points this faction needs for each of its levels."""
+    return sso_2025.FACTION_LEVELS.get(faction, REP_LEVEL_POINTS) if VERSION >= 202510 else REP_LEVEL_POINTS
+
+
+def rep_level(points: int, faction: int) -> int:
+    """Levels start at 1. The last step of the game's own lists is only the end of the last level."""
+    steps = level_points(faction)
+    last = len(steps) if steps is not REP_LEVEL_POINTS else len(steps) + 1
+    return min(last, 1 + sum(points >= step for step in steps))
 
 
 def _u32s(body: bytes, count: int) -> list[int] | None:
@@ -519,7 +541,7 @@ def _rep_entry(save: dict, faction: int) -> dict:
         reps = save["reputations"] = []
     entry = next((r for r in reps if isinstance(r, dict) and int(r.get("faction") or 0) == faction), None)
     if entry is None:
-        entry = {"faction": faction, "points": 0, "level": 0}
+        entry = {"faction": faction, "points": 0, "level": 1}
         reps.append(entry)
     return entry
 
@@ -770,8 +792,21 @@ def _sane_position(values) -> list[float] | None:
     return [round(x, 4), round(y, 4), round(z, 4)]
 
 
+def in_cloud_world(pos) -> bool:
+    return pos[1] > 700 and math.dist((pos[0], pos[2]), (-3000, -2950)) < 1000
+
+
+def in_city(pos) -> bool:
+    """Jorvik City, its shopping mall and the like lie far beside the world. Who logs in there stands in the wrong room."""
+    return abs(pos[0]) > 2200 and not in_cloud_world(pos)
+
+
 def saved_position(save: dict, key: str, fallback: tuple[float, float, float]) -> tuple[float, float, float]:
     pos = _sane_position(save.get(key))
+    if pos and in_cloud_world(pos) and sso_events.festival() != "regenbogen":
+        return fallback  # only there during its festival
+    if pos and in_city(pos):
+        return fallback
     if pos and math.dist(pos, OLD_SPAWN) < 1.5:
         pos = None
     return (pos[0], pos[1], pos[2]) if pos else fallback
@@ -812,6 +847,8 @@ def parse_move(body: bytes) -> tuple[list[float] | None, list[float] | None]:
     return None, None
 
 
+outside = None  # where rider and horse last stood in the open, nobody can start in the circus or the city
+indoors = False
 in_world = False  # the client moves only after the world is loaded; the F8 menu waits for it
 
 
@@ -823,7 +860,7 @@ def handle_move(addr, client, body: bytes) -> None:
 def store_move(rider: list[float] | None, horse: list[float] | None) -> None:
     global in_world
     in_world = True
-    if rider is None:
+    if rider is None or indoors:
         return
     with state_lock:
         save = load_save()
@@ -1003,7 +1040,8 @@ def write_horse(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None
 
 
 CLUB_ID = 1
-CLUB_TEXT_FIELDS = 9  # text boxes of the club window; 0 = message, 1 = rules (assumed), rest calendar days
+CLUB_NAME_PARTS = 3 if VERSION >= 201809 else 2  # the founder picks three words, the first two came as one
+CLUB_TEXT_FIELDS = 9 if VERSION >= 201500 else 1  # text boxes of the club window: 0 = message, 1 = rules, rest calendar days
 
 
 def read_utf8(r: Reader) -> str:
@@ -1029,7 +1067,7 @@ def write_club(w: Writer, save: dict) -> None:
     w.u32(1)  # member count: only the local player
     w.u32(USER_ID)
     write_utf8(w, f"{save.get('first_name') or 'Rider'} {save.get('last_name') or 'Moorland'}")
-    w.u32(0)  # rank
+    w.u32(8)  # rank, 8 is the highest
     w.u8(1)  # online
 
 
@@ -1039,13 +1077,13 @@ def handle_club(addr, client, typ: int, body: bytes) -> None:
     w = Writer()
     if typ == 105:  # validate name
         w.u32(1 if read_utf8(r).strip() else 0)
-    elif typ == 107:  # create: name, message, rules
-        name = read_utf8(r).strip()
-        texts = [read_utf8(r), read_utf8(r)] + [""] * (CLUB_TEXT_FIELDS - 2)
+    elif typ == 107:  # create: name, message
+        name = " ".join(word for word in [read_utf8(r).strip() for _ in range(CLUB_NAME_PARTS)] if word)
+        texts = [read_utf8(r)] + [""] * (CLUB_TEXT_FIELDS - 1)
         if not name:
             w.u32(2)  # CLUB_NAME_TAKEN
         else:
-            save["club"] = {"name": name, "texts": texts}
+            save["club"] = {"name": name, "texts": texts, "words": 3}  # words: see _normalize_save
             write_save(save)
             w.u32(0)
             w.u32(CLUB_ID)
@@ -1498,7 +1536,7 @@ def build_player_2025(save: dict) -> bytes:
     for rep in reps:
         rest.u32(int(rep.get("faction") or 0))
         rest.u32(int(rep.get("points") or 0))
-        rest.u32(int(rep.get("level") or 0))
+        rest.u32(rep_level(int(rep.get("points") or 0), int(rep.get("faction") or 0)))
     quests = [q for q in save.get("quests") or [] if isinstance(q, dict) and int(q.get("id") or 0) in QUESTS]
     rest.u32(len(quests))
     for quest in quests:
@@ -1565,7 +1603,7 @@ def build_player_create(save: dict) -> bytes:
         w.u16(int(rep.get("faction") or 0))
         points = min(65535, int(rep.get("points") or 0))
         w.u32(points) if VERSION >= 202012 else w.u16(points)
-        w.u8(int(rep.get("level") or 0))
+        w.u8(rep_level(points, int(rep.get("faction") or 0)))
     quests = save.get("quests") or []
     if QUESTS:
         # only send quests that exist in the game files (unknown ids can crash the client)
@@ -1580,8 +1618,8 @@ def build_player_create(save: dict) -> bytes:
         qid = int(quest.get("id") or 0)
         state = int(quest.get("state") or 0) & 0xFF
         # Quest serialize 0x7134A0: state 255 becomes state 1 and clears the overnight lock
-        # (this+80, this+81, this+165). Only completed quests that were paid open again.
-        if qid in overnight and state == 5:
+        # (this+80, this+81, this+165). Only quests that were paid open again or are from another day.
+        if qid in overnight and state in (1, 5):
             state = 255
         if VERSION >= 201710:
             w.u32(qid)
@@ -1688,6 +1726,10 @@ elif VERSION >= 202012:
     OUR_TYPES[211] = OUR_TYPES[212] = 24  # position, in the air and on the ground
 
 
+# asked when the player goes into the own stable, the next number is the answer
+STABLE_DECORATION = 0 if VERSION < 201702 or VERSION >= 202510 else 191 if VERSION < 201710 else 192
+
+
 def send_msg(addr, client, typ: int, body: bytes, flags: int = 0x01, key=None) -> None:
     global server_seq
     if VERSION >= 202510:
@@ -1761,9 +1803,43 @@ def send_accept(addr, client, request: bytes) -> None:
     log(f"accepted {addr} session={session} seed={seed}")
 
 
+def repair_reputation(save: dict) -> None:
+    """Older saves got too little or too much reputation (money and reputation were mixed up):
+    give at least what the finished quests pay."""
+    if save.get("reputation_repaired"):
+        return
+    earned: dict[int, int] = {}
+    for quest in save.get("quests") or []:
+        if isinstance(quest, dict) and int(quest.get("state") or 0) == 5:
+            info = QUESTS.get(int(quest.get("id") or 0)) or {}
+            faction = int(info.get("faction") or 0)
+            earned[faction] = earned.get(faction, 0) + max(0, signed32(info.get("reputation") or 0))
+    for faction, points in earned.items():
+        if faction and points:
+            entry = _rep_entry(save, faction)
+            entry["points"] = min(MAX_REPUTATION, max(int(entry.get("points") or 0), points))
+    for entry in _rep_list(save):
+        entry["level"] = rep_level(int(entry.get("points") or 0), int(entry.get("faction") or 0))
+    save["reputation_repaired"] = True
+    write_save(save)
+
+
+def reopen_daily(save: dict) -> bool:
+    """Daily quests that were finished on another day can be done again."""
+    today = time.strftime("%Y-%m-%d")
+    unlocked = save.setdefault("overnight_unlocked", [])
+    done = [q for q in save.get("quests") or [] if isinstance(q, dict) and int(q.get("id") or 0) in DAILY
+            and int(q.get("state") or 0) == 5 and q.get("day") != today]
+    for quest in done:
+        quest.update({"state": 1, "data": 0, "x": 0})
+        if quest["id"] not in unlocked:
+            unlocked.append(quest["id"])
+    return bool(done)
+
+
 def handle_login(addr, client, body: bytes) -> None:
-    global in_world
-    in_world = False
+    global in_world, indoors, outside
+    in_world, indoors, outside = False, False, None
     r = Reader(body)
     try:
         name = r.string()
@@ -1776,6 +1852,9 @@ def handle_login(addr, client, body: bytes) -> None:
         return
     send_msg(addr, client, 14, struct.pack("<I", USER_ID), flags=0x01)
     save = load_save()
+    repair_reputation(save)
+    if reopen_daily(save):
+        write_save(save)
     if any(_inv_entry(entry)[1] == 0 and (VERSION < 202510 or _inv_entry(entry)[2] == 0) for entry in _inv_list(save)):
         place_items(save)
         write_save(save)
@@ -1945,10 +2024,10 @@ def give_reward(save: dict, qid: int) -> None:
             reps = save["reputations"] = []
         entry = next((x for x in reps if isinstance(x, dict) and int(x.get("faction") or 0) == faction), None)
         if entry is None:
-            entry = {"faction": faction, "points": 0, "level": 0}
+            entry = {"faction": faction, "points": 0, "level": 1}
             reps.append(entry)
-        entry["points"] = min(65535, int(entry.get("points") or 0) + rep)
-        entry["level"] = rep_level(int(entry["points"]))
+        entry["points"] = min(MAX_REPUTATION, int(entry.get("points") or 0) + rep)
+        entry["level"] = rep_level(int(entry["points"]), faction)
     item = int(q.get("item", 0) or 0)
     if item:
         qty = max(1, int(q.get("item_qty", 1) or 1))
@@ -2169,6 +2248,8 @@ def handle_quest(addr, client, body: bytes) -> None:
         quests.append({"id": quest, "state": state, "data": data, "x": x})
     else:
         found.update({"state": state, "data": data, "x": x})
+    if state == 5 and quest in DAILY:
+        next(q for q in quests if int(q.get("id") or 0) == quest)["day"] = time.strftime("%Y-%m-%d")
     w = Writer()
     w.u32(quest)
     w.u32(state)
@@ -2203,7 +2284,7 @@ def handle_quest(addr, client, body: bytes) -> None:
             horse_xp_for_level(horse_level + 1),
             faction,
             rep_total,
-            0,
+            rep_level(rep_total, faction) if faction else 0,
         ):
             w.u32(v)
     write_save(save)
@@ -2306,10 +2387,10 @@ def handle_reputation_buy(addr, client, body: bytes) -> None:
         return
     entry = _rep_entry(save, faction)
     points = int(entry.get("points") or 0)
-    level = rep_level(points)
+    level = rep_level(points, faction)
     price = _shop_price(REPUTATION_BUY_ITEM, "star_coins")
     balance = int(save.get("star_coins") or 0)
-    if level >= len(REP_LEVEL_POINTS) or price <= 0 or balance < price:
+    if level > len(level_points(faction)) or price <= 0 or balance < price:
         send_msg(
             addr, client, 68,
             struct.pack("<IIII", faction, points, level, balance),
@@ -2317,8 +2398,8 @@ def handle_reputation_buy(addr, client, body: bytes) -> None:
         )
         log(f"reputation buy refused faction={faction} level={level} star_coins={balance}")
         return
-    points = REP_LEVEL_POINTS[level]
-    level = rep_level(points)
+    points = level_points(faction)[level - 1]
+    level = rep_level(points, faction)
     entry["points"] = points
     entry["level"] = level
     save["star_coins"] = balance - price
@@ -2347,8 +2428,8 @@ def handle_reputation_add(addr, client, body: bytes) -> None:
         log(f"reputation add ignored unknown faction={faction}")
         return
     entry = _rep_entry(save, faction)
-    points = min(65535, int(entry.get("points") or 0) + max(0, amount))
-    level = rep_level(points)
+    points = min(MAX_REPUTATION, int(entry.get("points") or 0) + max(0, amount))
+    level = rep_level(points, faction)
     entry["points"] = points
     entry["level"] = level
     write_save(save)
@@ -2424,7 +2505,9 @@ def handle_overnight(addr, client, body: bytes) -> None:
             unlocked.append(quest_id)
         found = next((q for q in quests if isinstance(q, dict) and int(q.get("id") or 0) == quest_id), None)
         if found is None:
-            quests.append({"id": quest_id, "state": 5, "data": 0, "x": 0})
+            quests.append({"id": quest_id, "state": 1, "data": 0, "x": 0})
+        else:
+            found.update({"state": 1, "data": 0, "x": 0})
     save["star_coins"] = balance - price
     write_save(save)
     send_star_coins(addr, client, int(save["star_coins"]))
@@ -2861,6 +2944,25 @@ def handle_buy_horse(addr, client, body: bytes) -> None:
     send_msg(addr, client, 161, w.get(), flags=0x01)
 
 
+def stable_decoration(question: bytes) -> bytes:
+    """What stands in the own stable, walls, floor and boxes included. The question ends with the number
+    of the room, 2 to 5 for the four stables. 2020 knows their furniture itself and only wants the number."""
+    room = struct.unpack("<I", question[-4:])[0] if len(question) >= 4 else 0
+    room = room if 2 <= room <= 5 else 2
+    if VERSION >= 202012:
+        return question[:8].ljust(8, b"\0") + struct.pack("<I", room)
+    furniture = _load_json_dict(ROOT / "stable_rooms.json").get(str(room)) or []
+    w = Writer()
+    w.u32(len(furniture))
+    for number, (kind, surface, *colors, x, y, z, turn) in enumerate(furniture, 1):
+        for v in (number, kind, 0, surface, *colors):
+            w.u32(v)
+        for v in (x, y, z, turn):
+            w.f32(v)
+        w.u32(1)  # stands there
+    return w.get()
+
+
 def handle_stable_enter(addr, client) -> None:
     save = load_save()
     horses = save.get("horses") or []
@@ -2932,6 +3034,85 @@ HORSE_NAME_PRICE = 65
 HORSE_CARE_XP = 25  # for each of the four things; what the real server gave is not known
 
 
+def write_letter_2025(w, letter: dict, name: str) -> None:
+    number, sort, sender, *texts, kind, amount, claimed, last, read = sso_mail.values(letter, name)
+    w.u32(number)
+    w.u8(sort)
+    w.u32(sender)
+    for text in texts:
+        w.string(text)
+    w.u32(kind)
+    w.u32(amount)
+    w.u8(claimed)
+    w.u32(last)
+    w.u8(read)
+
+
+def handle_mail(addr, client, typ: int, body: bytes) -> None:
+    """The mailbox. 124 asks for the list, 126 writes a letter, 129 read, 130 takes what is attached, 131 deletes."""
+    save = load_save()
+    if typ == 124:
+        if sso_mail.deliver(save, VERSION):
+            write_save(save)
+        log(f"mail: {len(sso_mail.letters(save))} letters")
+        if VERSION >= 202510:
+            w = sso_2025.Writer()
+            w.u32(len(sso_mail.letters(save)))
+            for letter in sso_mail.letters(save):
+                write_letter_2025(w, letter, player_name(save))
+            data, w = sso_2025.pack(w.get()), sso_2025.Writer()
+            w.u32(len(data))
+            w.raw(data)
+            send_msg(addr, client, 2145, w.get(), flags=0x01)
+        else:
+            send_msg(addr, client, 125, sso_mail.packed(save, player_name(save)), flags=0x01)
+        return
+    if typ == 126:  # only letters to oneself arrive, nobody else is here
+        if VERSION >= 202510:
+            r = sso_2025.Reader(body)
+            r.u8(), r.u32()
+            to, subject, text = r.string(), r.string(), r.string()
+        else:
+            at, texts = 8, []
+            for _ in range(3):
+                size = struct.unpack_from("<I", body, at)[0]
+                texts.append(body[at + 4:at + 4 + size].decode("utf-8", "replace"))
+                at += 4 + size
+            to, subject, text = texts
+        good = to.strip().casefold() == player_name(save).casefold()
+        log(f"mail to {to!r} good={good}")
+        if good:
+            letter = sso_mail.add(save, player_name(save), subject, text, sso_mail.FROM_PLAYER)
+            write_save(save)
+            if VERSION >= 202510:  # it has arrived
+                w = sso_2025.Writer()
+                write_letter_2025(w, letter, player_name(save))
+                send_msg(addr, client, 2148, w.get(), flags=0x01)
+            else:
+                send_msg(addr, client, 128, sso_mail.notice(letter, player_name(save)), flags=0x01)
+        code = 0 if good else 1  # 1 = no such player
+        send_msg(addr, client, 2147 if VERSION >= 202510 else 127,
+                 bytes((code, 0, 0)) if VERSION >= 202510 else struct.pack("<I", code), flags=0x01)
+        return
+    number = sso_2025.Reader(body).u32() if VERSION >= 202510 else struct.unpack_from("<I", body)[0]
+    letter = sso_mail.find(save, number)
+    log(f"mail {number} {({129: 'read', 130: 'taken', 131: 'deleted'})[typ]} known={letter is not None}")
+    if letter is None:
+        return
+    if typ == 129:
+        letter["read"] = True
+    elif typ == 131:
+        sso_mail.letters(save).remove(letter)
+    elif not letter["claimed"]:
+        letter["claimed"] = True
+        save["shillings"] = min(10000, int(save.get("shillings") or 0) + int(letter.get("shillings") or 0))  # the most the game allows
+        if VERSION >= 202510:
+            w = sso_2025.Writer()
+            w.signed(save["shillings"])
+            send_msg(addr, client, 2151, w.get(), flags=0x01)
+    write_save(save)
+
+
 def handle_2025(addr, client, typ: int, body: bytes) -> bool:
     """Messages of the 2025 client that no other version has. False if it is not one of them."""
     r, w, save = sso_2025.Reader(body), sso_2025.Writer(), load_save()
@@ -2940,7 +3121,12 @@ def handle_2025(addr, client, typ: int, body: bytes) -> bool:
         for value in (list(horse.get("stats") or []) + [0] * 5)[:5]:
             w.u32(int(value))
 
-    if typ == 67:  # the horse takes its next level
+    if typ in (144, 146, 149, 150, 152):
+        handle_mail(addr, client, {144: 124, 146: 126, 149: 129, 150: 130, 152: 131}[typ], body)
+    elif typ in (18, 90, 91):  # friend request, invitations to a group: there is nobody else
+        w.u8({18: 3}.get(typ, 4))
+        send_msg(addr, client, 2019 if typ == 18 else 2092, w.get(), flags=0x01)
+    elif typ == 67:  # the horse takes its next level
         number = r.u32()
         horse = next((h for h in save.get("horses") or [] if int(h["number"]) == number), None)
         if horse is None:
@@ -3391,6 +3577,16 @@ def _handle_message_locked(addr, client, parsed: dict) -> None:
             log(f"sell of ridden horse {number} ignored")
     elif typ == 163:
         handle_stable_enter(addr, client)
+    elif typ == STABLE_DECORATION:
+        # what the own stable is decorated with; its loading screen waits for the answer
+        send_msg(addr, client, typ + 1, stable_decoration(body), flags=0x01)
+    elif typ in (124, 126, 129, 130, 131):
+        handle_mail(addr, client, typ, body)
+    elif typ in (31, 85, 174, 177):
+        # friend request, invitation to a group, look at a rider: nobody else is here, and the game says so
+        w = Writer()
+        w.u32({31: 3, 85: 4}.get(typ, 1))
+        send_msg(addr, client, typ if typ >= 174 else typ + 1, w.get(), flags=0x01)
     elif typ in (105, 107, 109, 111):
         handle_club(addr, client, typ, body)
     elif typ in (148, 150, 154):
@@ -3487,8 +3683,6 @@ def _handle_message_locked(addr, client, parsed: dict) -> None:
             write_save(save)
             send_msg(addr, client, 169, struct.pack("<III", 0, days, 0), flags=0x01)
             log(f"care days +{days} -> {save['care_days']} star_coins={save['star_coins']}")
-    elif typ == 174:
-        send_msg(addr, client, 174, struct.pack("<I", 0), flags=0x01)
     elif typ == 74:
         handle_transport(addr, client, body)
     elif typ == 78:
@@ -3595,7 +3789,8 @@ def udp_loop() -> None:
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
-        log("HTTP " + (fmt % args))
+        if not self.path.startswith("/api/where"):
+            log("HTTP " + (fmt % args))
 
     def _read_body(self) -> bytes:
         n = int(self.headers.get("Content-Length") or 0)
@@ -3609,6 +3804,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _send_text(self, text: str) -> None:
+        raw = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
     def do_GET(self) -> None:
         self._handle()
 
@@ -3616,10 +3819,11 @@ class Handler(BaseHTTPRequestHandler):
         self._handle()
 
     def _handle(self) -> None:
-        global pending_horse
+        global pending_horse, indoors, outside
         path = urlparse(self.path).path.rstrip("/") or "/"
         body = self._read_body()
-        log(f"HTTP {self.command} {self.path} body={body[:300]!r}")
+        if path != "/api/where":
+            log(f"HTTP {self.command} {self.path} body={body[:300]!r}")
         if path in ("/launcher/game_data", "/launcher/game_data/"):
             self._send({
                 "status": 1,
@@ -3636,6 +3840,23 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in ("/launcher/reserve_character_name", "/launcher/create_character_horse"):
             self._send({"status": 1, "LauncherHash": ""})
+            return
+        if path == "/api/start_scripts":  # the menu in the game asks until the player is in the world
+            self._send_text("\n".join(["ok", *sso_events.scripts(VERSION)]) if in_world else "")
+            return
+        if path == "/api/where":  # once a second from the menu in the game
+            query = dict(parse_qsl(urlparse(self.path).query))
+            rider, horse = (_sane_position(query.get(key, "").split(",")) for key in ("rider", "horse"))
+            with state_lock:
+                if in_world and ("inside" in query or rider and in_city(rider)):
+                    if not indoors and outside:  # the game itself has already sent a place inside
+                        store_move(*outside)
+                    indoors = True
+                elif in_world and rider:
+                    indoors, outside = False, (rider, horse)
+                    store_move(rider, horse)
+                stats = (current_horse(load_save()).get("stats") or [0] * 5)[:5]
+            self._send_text("ok " + ",".join(str(int(value)) for value in stats))
             return
         if path == "/api/version":  # tells the launcher whose save this server writes
             self._send({"status": 1, "version": GAME.name})

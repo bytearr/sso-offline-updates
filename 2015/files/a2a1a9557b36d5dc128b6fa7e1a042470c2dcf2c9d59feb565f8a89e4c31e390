@@ -1,0 +1,96 @@
+"""Festivals of the game: every version has a calendar of its own, one entry per week (events.json).
+
+The server names the week at the login. Where no week fits, scripts load the festival after the login,
+and trace_2025.js adds the events of other weeks to the current one.
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import os
+from pathlib import Path
+
+EVENTS = json.loads(Path(__file__).with_name("events.json").read_text(encoding="utf-8"))
+
+
+def easter(year: int) -> datetime.date:
+    a, b, c = year % 19, year // 100, year % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    n = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * n) // 451
+    month, day = divmod(h + n - 7 * m + 114, 31)
+    return datetime.date(year, month, day + 1)
+
+
+def by_date(day: datetime.date) -> str:
+    at = (day.month, day.day)
+    if at >= (12, 30) or at <= (1, 6):
+        return "neujahr"
+    if at >= (12, 1):
+        return "weihnachten"
+    if (2, 7) <= at <= (2, 17):
+        return "valentinstag"
+    if -10 <= (day - easter(day.year)).days <= 7:
+        return "ostern"
+    for start, end, name in (((3, 10), (3, 24), "regenbogen"), ((6, 15), (7, 20), "sommerfest"),
+                             ((9, 28), (10, 9), "geburtstag"), ((10, 14), (11, 4), "halloween")):
+        if start <= at <= end:
+            return name
+    return ""
+
+
+def festival() -> str:
+    """The festival set in the launcher."""
+    name = os.environ.get("SSO_EVENT", "")
+    return by_date(datetime.date.today()) if name == "datum" else name
+
+
+def winter() -> bool:
+    return festival() in ("weihnachten", "neujahr")
+
+
+def chosen(version: int) -> tuple[str, dict]:
+    """The festival set in the launcher and what this version needs for it."""
+    name = festival()
+    entry = EVENTS.get(str(version), {}).get(name)
+    return (name, entry) if isinstance(entry, dict) else ("", {})
+
+
+def week(version: int, usual: int) -> int:
+    return chosen(version)[1].get("week") or EVENTS.get(str(version), {}).get("normal", usual)
+
+
+# Ferdinand's horse market moves on every week and is closed in between: open it if it is not there.
+MARKET = """if (global/HorseMarket_Leader.GetActive() == 0) {{ global/MarketPlaceSystem/Script.RunScriptEx("HorseMarket_Open", global/MarketPlace_{place}); }}"""
+
+
+LOAD = "if (global/{0}.IsFileObjectLoaded() == 0) {{ global/{0}.FileObjectLoad(); }}"
+SNOWFALL = LOAD.format("GlobalSpaceObjects/Winter") + " global/ViewportEffect.SetEnableSnowEffect(1);"
+
+# The magical horses came for a few weeks at a time. Here their trader is always around; in 2025 he
+# has one place for all of them, so another group takes its turn every week.
+TRADER = "TravellingSalesman_JorvikUrHorse"
+MAGICAL = ("Nixies", "WhinfellsGroup1", "Peafowl", "Lunar", "Dragon", "Runestone", "Tree", "Fish",
+           "WhinfellsGroup2", "DruidUnicorn", "Crystal", "HollowWoodsUnicorns")
+
+
+def names(version: int) -> list[str]:
+    """Events of the 2025 calendar to add to the current week."""
+    group = MAGICAL[datetime.date.today().isocalendar()[1] % len(MAGICAL)]
+    horses = ["MagicalHorses_Salesman", f"MagicalHorses_{group}", "MagicalHorses_Seahorse", "SummerDaze_Horses"]  # the last one releases them
+    return list(dict.fromkeys(chosen(version)[1].get("names", []) + horses))
+
+
+def scripts(version: int) -> list[str]:
+    """PXScript to run once the player is in the world."""
+    out = list(chosen(version)[1].get("scripts", []))
+    if winter() and version < 202000:
+        out.append(SNOWFALL)
+    if 201700 <= version < 202500:
+        out.append(LOAD.format(TRADER))
+    if version // 100 == 2016:  # all pages of the club window lie on top of each other until one is chosen
+        out.append('global/ClubWindow/TabView.SelectTabByName("ClubMember");')
+    if version < 202000:
+        places = EVENTS["market"]
+        out.append(MARKET.format(place=places[datetime.date.today().isocalendar()[1] % len(places)]))
+    return out
