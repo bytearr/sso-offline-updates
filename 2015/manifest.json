@@ -1,10 +1,10 @@
 {
- "news": "Schnee auf Bäumen, Gras und Bergen (2014 bis 2020). Clubs behalten ihren ganzen Namen, alte Clubs werden repariert. Du startest wieder dort, wo du aufgehört hast. Tempo und Pferdewerte bleiben eingestellt. Der Zirkus-Himmel verschwindet beim Verlassen. Neu im F8-Menü unter Pferde: Urpferde spawnen.",
+ "news": "Alle Urpferde stehen in 2020 beim Händler. In 2025 gehen die Reisen nach Pandoria, Epona, Steinkreis, Wolkenreich und in den Zirkus, und dein Pferd will ab und zu kuscheln (gibt Pferde-XP). Vorschau im Launcher: Zügel, Taschen und Ausrüstung sitzen richtig.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "72fa2b978cc555e100d9fd1cbcfe9135d253e876a241ecc2b07f6f8aa9495f21",
-   "size": 15177216
+   "sha256": "264fd7196e6976a5234bc30f0e4caabaa213ece6269196af0d0e380536b6abc5",
+   "size": 15195648
   },
   {
    "path": "README.md",
@@ -38,13 +38,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "003933a30e9d45839653eb9162fc0c618baeac3466d3b7aae8cfa8f1ff497831",
-   "size": 1183232
+   "sha256": "1eda1391d2128c79f1a53a273b8cb8af7cd1fdf0d173428b9aa6fee2c88b8482",
+   "size": 1186816
   },
   {
    "path": "tools/overlay/sso_overlay64.dll",
-   "sha256": "b7a1931922fdddcdee5b1cf56fcc29ab60cce968650aa4fdd566eb403e969128",
-   "size": 1346048
+   "sha256": "14ccd95c4601d3b5e7ef8cc58f2a1ace036e52593551eb589dd6c1760e8a031e",
+   "size": 1350656
   },
   {
    "path": "versions/2015/trace_2025.js",
@@ -58,8 +58,8 @@
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "a84e3ac84eff48cd3e34e6d929cf9f33f6c0839070764a29ca925b5741e3a624",
-   "size": 170717
+   "sha256": "788ec2fbb6ac04e401b6c0cadac46a5657f7a11f9162373eb02b7f2fc5da6b92",
+   "size": 172774
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -68,8 +68,8 @@
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
-   "sha256": "998669ec378aae8c215da245dc904b11116cf2686099f9d2540340ffaba30c41",
-   "size": 11219
+   "sha256": "ba38ba694517c71fee991af5d5ab260f3be75c76847272caf0668880ed5af495",
+   "size": 11284
   },
   {
    "path": "versions/2015/sso_events.py",
@@ -83,8 +83,13 @@
   },
   {
    "path": "versions/2015/sso_snow.py",
-   "sha256": "189bcbc8d22d22add269065c208aa1dc28515a811e5cc9cbbc7aa4435eb06991",
-   "size": 12409
+   "sha256": "ec438000122d8fff2c6f99b9b2655b8b2f13f099937764f9a3bc4948ca2fa2ae",
+   "size": 12660
+  },
+  {
+   "path": "versions/2015/sso_scenes.py",
+   "sha256": "6197f188ca3e9b3106ee7bf5e1c62eb128d653dc4c4713f1470101a8e7af9808",
+   "size": 3603
   },
   {
    "path": "versions/2015/sso_mail.py",
@@ -153,18 +158,18 @@
   },
   {
    "path": "versions/2015/garderobe_2015.json",
-   "sha256": "3cdfe341d4b02dafa7614095540c1e7cc695231a6fcb4138e3042cca4231fb35",
-   "size": 376321
+   "sha256": "2d038c1670b6b995934bfc1e55263884a85a855a19132d3bf34050a02c5ff763",
+   "size": 376271
   },
   {
    "path": "versions/2015/garderobe_2014.json",
-   "sha256": "95695e258e91b8e7d8c9bac0da038785b3617b545586631850998c1dd0131499",
-   "size": 265181
+   "sha256": "2cef9d03669fbf95a8309851e312a51c79a1142bfd738beb119aded4954dab4b",
+   "size": 265151
   },
   {
    "path": "versions/2015/garderobe_2016.json",
-   "sha256": "a21bb27d87f62ec01a79da9e040bc55276cc414c38cae0a8e905b7322825776c",
-   "size": 458908
+   "sha256": "426b5d41ce040b553f77f4c5f1bfe6c95c599876cd0934d67b7ad18ac20976b5",
+   "size": 458848
   },
   {
    "path": "versions/2015/objets_2016.json",
@@ -203,8 +208,8 @@
   },
   {
    "path": "versions/2015/garderobe_2017.json",
-   "sha256": "53b722244c03b528954db184f4d939bbf51ec1d401a1005773e3234a13d761af",
-   "size": 579643
+   "sha256": "e1c4e166cd3f33e2f1926b475aa2c1f256e34a4193d25988de2d25780a38a3d3",
+   "size": 579543
   },
   {
    "path": "versions/2015/objets_2017.json",
@@ -243,8 +248,8 @@
   },
   {
    "path": "versions/2015/garderobe_2017-10.json",
-   "sha256": "74e5c7348f77a9345bd59195bc968cb27978545dc46f42f46ea503e0e832ef5f",
-   "size": 634417
+   "sha256": "6701963fab13d4d102e0d941add78072c61229800616470f07b9eefb94dfc951",
+   "size": 634292
   },
   {
    "path": "versions/2015/objets_2017-10.json",
@@ -283,8 +288,8 @@
   },
   {
    "path": "versions/2015/garderobe_2018.json",
-   "sha256": "4b1801f57946debf6c1be46b3ff7ade9b8761754fe9e08a537d03fb58e1698fb",
-   "size": 732096
+   "sha256": "48b76b89ff2b088e25f11295b1942f237b2e9648d18cb39a49038628dd9e7422",
+   "size": 731946
   },
   {
    "path": "versions/2015/objets_2018.json",
@@ -323,8 +328,8 @@
   },
   {
    "path": "versions/2015/garderobe_2019.json",
-   "sha256": "578f710d69ff4674828c17370b3666ac3a3623c5a369805f2d2fcf0503a578be",
-   "size": 789045
+   "sha256": "e06c9d4c9d8dd6338cb552f30603f960ee3e288f6279b9b650a53545901ab7e8",
+   "size": 788860
   },
   {
    "path": "versions/2015/objets_2019.json",
@@ -363,8 +368,8 @@
   },
   {
    "path": "versions/2015/garderobe_2020.json",
-   "sha256": "c554b9b26f5973c06b61c2fde39897a2720d6b4fb8614c496fdc31dd8e10c71a",
-   "size": 928117
+   "sha256": "e027a0ecd1ec08a4e78a85a83f4716b97d64fae35d7ba199cf329ab0a3370952",
+   "size": 927881
   },
   {
    "path": "versions/2015/objets_2020.json",
@@ -403,8 +408,8 @@
   },
   {
    "path": "versions/2015/garderobe_2025.json",
-   "sha256": "bb805a026d9ac90e1a0f94eeed32486a75d281b32b224e5d401d669123911089",
-   "size": 1597076
+   "sha256": "3543a9af994c6273c66ec2d9b050b03baa533949b23e42700d8ee1a304d4ce4e",
+   "size": 1596631
   },
   {
    "path": "versions/2015/objets_2025.json",
@@ -443,8 +448,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "72fa2b978cc555e100d9fd1cbcfe9135d253e876a241ecc2b07f6f8aa9495f21",
-   "size": 15177216
+   "sha256": "264fd7196e6976a5234bc30f0e4caabaa213ece6269196af0d0e380536b6abc5",
+   "size": 15195648
   }
  ]
 }

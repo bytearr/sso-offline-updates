@@ -383,6 +383,13 @@ def _normalize_save(save: dict) -> None:
         home = int(save.get("ecurie") or 0) or HOME_STABLE_DEFAULT
     save["home_stable"] = home
     save["ecurie"] = home  # both fields always carry the same home stable id
+    club = save.get("club")
+    if club and VERSION < 202510 and "words" not in club:  # until 2026-12-29 the last word of the name was taken for the message
+        count, texts = CLUB_NAME_PARTS - 1, list(club.get("texts") or []) + [""] * 2
+        if (texts[1] or count == 2) and all(len(word) <= 20 and " " not in word for word in texts[:count]):
+            club["name"] = " ".join(word for word in [club.get("name") or "", *texts[:count]] if word)
+            club["texts"] = texts[count:]
+        club["words"] = 3
     disc = save.get("discovered")
     norm_disc = []
     if isinstance(disc, list):
@@ -789,10 +796,17 @@ def in_cloud_world(pos) -> bool:
     return pos[1] > 700 and math.dist((pos[0], pos[2]), (-3000, -2950)) < 1000
 
 
+def in_city(pos) -> bool:
+    """Jorvik City, its shopping mall and the like lie far beside the world. Who logs in there stands in the wrong room."""
+    return abs(pos[0]) > 2200 and not in_cloud_world(pos)
+
+
 def saved_position(save: dict, key: str, fallback: tuple[float, float, float]) -> tuple[float, float, float]:
     pos = _sane_position(save.get(key))
     if pos and in_cloud_world(pos) and sso_events.festival() != "regenbogen":
         return fallback  # only there during its festival
+    if pos and in_city(pos):
+        return fallback
     if pos and math.dist(pos, OLD_SPAWN) < 1.5:
         pos = None
     return (pos[0], pos[1], pos[2]) if pos else fallback
@@ -833,6 +847,8 @@ def parse_move(body: bytes) -> tuple[list[float] | None, list[float] | None]:
     return None, None
 
 
+outside = None  # where rider and horse last stood in the open, nobody can start in the circus or the city
+indoors = False
 in_world = False  # the client moves only after the world is loaded; the F8 menu waits for it
 
 
@@ -844,7 +860,7 @@ def handle_move(addr, client, body: bytes) -> None:
 def store_move(rider: list[float] | None, horse: list[float] | None) -> None:
     global in_world
     in_world = True
-    if rider is None:
+    if rider is None or indoors:
         return
     with state_lock:
         save = load_save()
@@ -1024,7 +1040,8 @@ def write_horse(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None
 
 
 CLUB_ID = 1
-CLUB_TEXT_FIELDS = 9  # text boxes of the club window; 0 = message, 1 = rules (assumed), rest calendar days
+CLUB_NAME_PARTS = 3 if VERSION >= 201809 else 2  # the founder picks three words, the first two came as one
+CLUB_TEXT_FIELDS = 9 if VERSION >= 201500 else 1  # text boxes of the club window: 0 = message, 1 = rules, rest calendar days
 
 
 def read_utf8(r: Reader) -> str:
@@ -1050,7 +1067,7 @@ def write_club(w: Writer, save: dict) -> None:
     w.u32(1)  # member count: only the local player
     w.u32(USER_ID)
     write_utf8(w, f"{save.get('first_name') or 'Rider'} {save.get('last_name') or 'Moorland'}")
-    w.u32(0)  # rank
+    w.u32(8)  # rank, 8 is the highest
     w.u8(1)  # online
 
 
@@ -1060,13 +1077,13 @@ def handle_club(addr, client, typ: int, body: bytes) -> None:
     w = Writer()
     if typ == 105:  # validate name
         w.u32(1 if read_utf8(r).strip() else 0)
-    elif typ == 107:  # create: name, message, rules
-        name = read_utf8(r).strip()
-        texts = [read_utf8(r), read_utf8(r)] + [""] * (CLUB_TEXT_FIELDS - 2)
+    elif typ == 107:  # create: name, message
+        name = " ".join(word for word in [read_utf8(r).strip() for _ in range(CLUB_NAME_PARTS)] if word)
+        texts = [read_utf8(r)] + [""] * (CLUB_TEXT_FIELDS - 1)
         if not name:
             w.u32(2)  # CLUB_NAME_TAKEN
         else:
-            save["club"] = {"name": name, "texts": texts}
+            save["club"] = {"name": name, "texts": texts, "words": 3}  # words: see _normalize_save
             write_save(save)
             w.u32(0)
             w.u32(CLUB_ID)
@@ -1821,8 +1838,8 @@ def reopen_daily(save: dict) -> bool:
 
 
 def handle_login(addr, client, body: bytes) -> None:
-    global in_world
-    in_world = False
+    global in_world, indoors, outside
+    in_world, indoors, outside = False, False, None
     r = Reader(body)
     try:
         name = r.string()
@@ -3014,6 +3031,8 @@ MAKEUP_BAG = 6
 LOOK_PRICES = {1: 60, 3: 60, 2: 60, 5: 30, 6: 30, 7: 30}  # place in the look -> star coins, in the order of message 226
 HORSE_MOOD_PRICE = 5  # star coins, from the game's own window
 HORSE_NAME_PRICE = 65
+MOMENT_FIRST, MOMENT_AGAIN = 180, 1800  # seconds between two shared moments with the horse
+MOMENT_XP = 50  # not known either
 HORSE_CARE_XP = 25  # for each of the four things; what the real server gave is not known
 
 
@@ -3094,6 +3113,19 @@ def handle_mail(addr, client, typ: int, body: bytes) -> None:
             w.signed(save["shillings"])
             send_msg(addr, client, 2151, w.get(), flags=0x01)
     write_save(save)
+
+
+def offer_moment(addr, client) -> None:
+    """Now and then the horse wants attention (the purple heart), its answer is 229."""
+    now = time.monotonic()
+    if now < client.setdefault("moment", now + MOMENT_FIRST):
+        return
+    client["moment"] = now + 5
+    number = int(ridden_horse(load_save())["number"])
+    if number != client.get("moment_horse"):  # it counts for one horse only
+        client["moment_horse"] = number
+        send_msg(addr, client, 2228, struct.pack("<I", number), flags=0x01)
+        log(f"horse {number} wants attention")
 
 
 def handle_2025(addr, client, typ: int, body: bytes) -> bool:
@@ -3291,6 +3323,30 @@ def handle_2025(addr, client, typ: int, body: bytes) -> bool:
         w.u8(0)
         w.u8(int(save.get("care_days") or 0) > 0)
         send_msg(addr, client, 2060, w.get(), flags=0x01)
+    elif typ == 229:  # a shared moment with the horse
+        number = r.u32()
+        if number != client.get("moment_horse"):
+            return True
+        client["moment"], client["moment_horse"] = time.monotonic() + MOMENT_AGAIN, None
+        horse = ridden_horse(save, number)
+        horse["trained"] = trained_level(horse)
+        horse["xp"] = int(horse.get("xp") or 0) + MOMENT_XP
+        horse["level"] = horse_level_for_xp(horse["xp"])
+        write_save(save)
+        log(f"shared moment with horse {number}, now {horse['xp']} points")
+        for value in (number, horse["xp"], horse["level"], horse_xp_for_level(horse["level"]), horse_xp_for_level(horse["level"] + 1)):
+            w.u32(value)
+        send_msg(addr, client, 2230, w.get(), flags=0x01)
+    elif typ == 232:  # a treat for the mood: horse, new mood, bag, place, item
+        number, mood, bag, place, item = (r.u32() for _ in range(5))
+        horse = ridden_horse(save, number)
+        horse_care(save, horse)["mood"] = min(7, mood)
+        remove_item(save, item, place, bag)
+        write_save(save)
+        log(f"horse {number} mood {mood} by item {item}")
+        for value in (USER_ID, number, min(7, mood), item):
+            w.u32(value)
+        send_msg(addr, client, 2233, w.get(), flags=0x01)
     elif typ == 63:  # another name for the ridden horse
         name = f"{r.string()} {r.string()}".strip()
         horse = ridden_horse(save)
@@ -3502,6 +3558,8 @@ def _handle_message_locked(addr, client, parsed: dict) -> None:
     if VERSION >= 202510:
         if theirs == 0:  # still there? every half second
             send_msg(addr, client, 2000, b"", flags=0)
+            if not client.get("second"):
+                offer_moment(addr, client)
             return
         if client.get("second"):
             if theirs == 157 and parsed.get("seq") == 0:  # its first message: the client counts anew
@@ -3772,7 +3830,8 @@ def udp_loop() -> None:
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
-        log("HTTP " + (fmt % args))
+        if not self.path.startswith("/api/where"):
+            log("HTTP " + (fmt % args))
 
     def _read_body(self) -> bytes:
         n = int(self.headers.get("Content-Length") or 0)
@@ -3801,10 +3860,11 @@ class Handler(BaseHTTPRequestHandler):
         self._handle()
 
     def _handle(self) -> None:
-        global pending_horse
+        global pending_horse, indoors, outside
         path = urlparse(self.path).path.rstrip("/") or "/"
         body = self._read_body()
-        log(f"HTTP {self.command} {self.path} body={body[:300]!r}")
+        if path != "/api/where":
+            log(f"HTTP {self.command} {self.path} body={body[:300]!r}")
         if path in ("/launcher/game_data", "/launcher/game_data/"):
             self._send({
                 "status": 1,
@@ -3824,6 +3884,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/start_scripts":  # the menu in the game asks until the player is in the world
             self._send_text("\n".join(["ok", *sso_events.scripts(VERSION)]) if in_world else "")
+            return
+        if path == "/api/where":  # once a second from the menu in the game
+            query = dict(parse_qsl(urlparse(self.path).query))
+            rider, horse = (_sane_position(query.get(key, "").split(",")) for key in ("rider", "horse"))
+            with state_lock:
+                if in_world and ("inside" in query or rider and in_city(rider)):
+                    if not indoors and outside:  # the game itself has already sent a place inside
+                        store_move(*outside)
+                    indoors = True
+                elif in_world and rider:
+                    indoors, outside = False, (rider, horse)
+                    store_move(rider, horse)
+                stats = (current_horse(load_save()).get("stats") or [0] * 5)[:5]
+            self._send_text("ok " + ",".join(str(int(value)) for value in stats))
             return
         if path == "/api/version":  # tells the launcher whose save this server writes
             self._send({"status": 1, "version": GAME.name})

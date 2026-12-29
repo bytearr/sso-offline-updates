@@ -1,0 +1,71 @@
+"""Scenes with small changes. The game gets a copy, its own files stay as they are (see hookSnow in trace_2014.js).
+
+2020 has nine magical horses more in the scene of their trader, but they are switched off and have no place.
+"""
+import math
+import struct
+
+SELF, ON, RUN, SHOWN, DRAWN, SALE = 0x06D029F4, 0x02002695, 0x0AA93BA4, 0x0698744E, 0x021F956E, 0x0C59A525
+KIND, PARENT, PLACE, POSITION, SIZE, TURN = 0x0DFDEF02, 0x0FA8A5A4, 0x00998CBE, 0x049AC8CE, 0x0687B785, 0x04B2C82E
+OBJECT, YES = 0x100, 0xA0E
+TRADER = "Scene/FO_TravellingSalesman_JorvikUrHorse.scene"
+GROUP = 236118137  # the node "Firgrove", the nine horses are its children
+WAGON = (444, -585)
+PLACES = ((429, 20.36, -578.5), (426, 20.34, -576), (423, 20.25, -573.5), (432, 20.32, -581), (424, 20.36, -582.5),
+          (421, 20.33, -580), (418, 20.36, -577.5), (418, 20.27, -569), (437, 20.08, -577.4))
+
+
+def more_horses(scene: bytes) -> bytes:
+    """The scene of the trader with the nine horses at PLACES."""
+    count, version = struct.unpack_from("<2I", scene)
+    records = list(struct.iter_unpack("<3I", scene[8:8 + 12 * count]))
+    data = bytearray(scene[8 + 12 * count:])
+    # a node is an object record with its number and the values up to the next object
+    starts = [i for i, record in enumerate(records) if record[2] == OBJECT] + [count]
+    values = {start: dict((key, value) for key, value, _ in records[start + 1:end]) for start, end in zip(starts, starts[1:])}
+    inside, horses = {GROUP}, []
+    for start in starts[:-1]:
+        node = values[start]
+        if node.get(PARENT) in inside:
+            inside.add(node[SELF])
+            if node[PARENT] == GROUP:
+                horses.append(node[SELF])
+
+    def behind(*numbers: float) -> int:
+        at = len(data)
+        data.extend(struct.pack(f"<I{len(numbers)}f", 4 * len(numbers), *numbers))
+        return at
+
+    if not horses:
+        return scene
+    new, moved, node = [], {}, None
+    for i, (key, value, kind) in enumerate(records):
+        if kind == OBJECT and node in horses and i in starts:  # the values of a horse are over, now its place
+            x, y, z = PLACES[horses.index(node) % len(PLACES)]
+            turn = math.atan2(x - WAGON[0], z - WAGON[1]) / 2
+            new += [(PLACE, owner, OBJECT), (POSITION, behind(x, y, z), 0x207), (SIZE, behind(1, 1, 1), 0x207),
+                    (TURN, behind(0, math.sin(turn), 0, math.cos(turn)), 0x209)]
+        if kind == OBJECT:
+            node, owner = values[i].get(SELF), i
+            node = node if node in inside else None
+        moved[i] = len(new)
+        new.append((key, value, kind))
+        if node is None:
+            continue
+        horse, own = node in horses, values[owner]
+        if key == ON or key == SELF and ON not in own:
+            new += [(extra, 1, YES) for extra in ([ON] if ON not in own else []) + ([SHOWN] if horse else []) + [RUN]
+                    if extra == ON or extra not in own]
+            if not horse and node != GROUP and own.get(0x0A28A794) == 1 and DRAWN not in own:
+                new.append((DRAWN, 1, YES))
+        if horse and key == KIND and SALE not in own:
+            new.append((SALE, 1, YES))
+    new = [(key, moved.get(value, value) if kind == OBJECT else value, kind) for key, value, kind in new]
+    return struct.pack("<2I", len(new), version) + b"".join(struct.pack("<3I", *record) for record in new) + bytes(data)
+
+
+def changed(read) -> dict[str, bytes]:
+    """Name in the archive -> the scene the game shall see."""
+    scene = read(TRADER)
+    new = more_horses(scene)
+    return {TRADER: new} if new != scene else {}
