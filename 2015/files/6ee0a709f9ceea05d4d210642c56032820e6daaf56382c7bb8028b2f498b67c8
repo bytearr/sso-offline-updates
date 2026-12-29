@@ -697,6 +697,7 @@ def repair_breeds(save: dict) -> None:
     world_bodies.update({int(h["number"]): body_of(h.get("sale_id")) for h in save.get("horses") or []})
 
 
+CLOTHES_KINDS = ("26", "13", "27", "2", "3", "6", "5", "4", "24")  # their numbers in the wardrobe, by place in the clothes
 FACE_OR_EYES = {0: 3, 2: 7}  # place in the clothes -> place in the look
 
 
@@ -2089,9 +2090,12 @@ def cheat(query: dict) -> dict:
     """Test menu: change the save and, where the client allows it, the running game.
 
     level, access, first, last, shillings, starcoins; horse_name / horse_level (ridden horse),
-    horse_new=<item id of a coat> [name], horse_add=<sale id> [name], horse_ride=<number>, horse_delete=<number>; offers=1 lists the sale ids;
+    wear=<place>:<object name>, wardrobe=1 lists the clothes, horse_new=<item id of a coat> [name], horse_add=<sale id> [name], horse_ride=<number>, horse_delete=<number>; offers=1 lists the sale ids;
     item=<name> [qty]; quest_reset=<id>; discover=1; race_reset=1; quests=<text> and items=<text> search the lists.
     """
+    if "wear" in query:  # "place:object name", the rider's clothes; the menu shows them at once
+        place, _, name = query["wear"].partition(":")
+        apply_look_update({"clothes": {place: name}})
     save = load_save()
     live = False
     changed = False
@@ -2211,13 +2215,26 @@ def cheat(query: dict) -> dict:
         "stats": ",".join(str(int(v)) for v in (current_horse(save).get("stats") or [0] * 5)[:5]),
         "equip": "|".join(str(n or "") for n in (current_horse(save).get("equipment") or HORSE_DEFAULT_EQUIPMENT)[:13]),
     }
+    look = (list(save.get("look") or []) + sso_2025.LOOK)[:8]
+    state["clothes"] = "|".join(
+        f"{('Gesicht', '', 'Augen')[place]}_{look[FACE_OR_EYES[place]]:02d}" if VERSION >= 202510 and place in FACE_OR_EYES else str(name or "")
+        for place, name in enumerate((list(save.get("clothes") or RIDER_DEFAULT) + [""] * 9)[:9]))
+    if "wear" in query:
+        state["worn"] = OBJECT_IDS.get(query["wear"].partition(":")[2], 0)
+    if "wardrobe" in query:
+        slots = WARDROBE.get("slots") or {}
+        state["wardrobe"] = [(place, item["n"], item["l"]) for place, kind in enumerate(CLOTHES_KINDS) for item in slots.get(kind) or []]
+    if "races" in query:  # 2014 and 2015 have no list of their own; the menu leaves out what the game does not have
+        path = ROOT / f"competitions_{LISTS}.json"
+        state["races"] = sorted((name, number) for number, name in _load_json_dict(path if path.exists() else ROOT / "competitions_2016.json").items())
     if "quests" in query:
         # the open ones first; with a text also the others whose number or name has it
         states = {int(q.get("id") or 0): int(q.get("state") or 0) for q in save.get("quests") or []}
         wanted = query["quests"].strip().lower()
         ids = [q for q in states if states[q] != 5] if not wanted else [
             q for q in QUESTS if wanted == str(q) or wanted in str((QUESTS[q] or {}).get("nom") or "").lower()]
-        state["quests"] = [(q, states.get(q, 0), quest_path(q)) for q in ids[:60] if quest_path(q)]
+        ids = sorted((q for q in ids if quest_path(q)), key=lambda q: states.get(q, 0) not in (2, 3, 4))  # the running ones on top
+        state["quests"] = [(q, states.get(q, 0), quest_path(q)) for q in ids[:60]]
     if "items" in query:
         wanted = query["items"].strip().lower()
         state["items"] = [n for n in OBJECT_IDS if wanted in n.lower()][:80] if wanted else []
@@ -3968,7 +3985,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/cheat":
             # F8 menu, see cheat(); format=text is the line format the in-game overlay reads
-            query = dict(parse_qsl(urlparse(self.path).query))
+            query = dict(parse_qsl(urlparse(self.path).query, keep_blank_values=True))  # quests= asks for the running ones
             try:
                 with state_lock:
                     state = cheat(query)
@@ -3978,10 +3995,12 @@ class Handler(BaseHTTPRequestHandler):
             if query.get("format") != "text":
                 self._send(state)
                 return
-            lines = [f"{k}={v}" for k, v in state.items() if k not in ("horses", "offers", "sales", "quests", "items")]
+            lines = [f"{k}={v}" for k, v in state.items() if k not in ("horses", "offers", "sales", "quests", "items", "wardrobe", "races")]
             lines += [f"horse={h['number']}|{h['level']}|{h['name']}" for h in state["horses"]]
             lines += [f"offer={sale}|{label}" for sale, label in state.get("offers", [])]
             lines += [f"quest={quest}|{now}|{where}" for quest, now, where in state.get("quests", [])]
+            lines += [f"cloth={place}|{name}|{label}" for place, name, label in state.get("wardrobe", [])]
+            lines += [f"race={number}|{name}" for name, number in state.get("races", [])]
             lines += [f"item={name}" for name in state.get("items", [])]
             data = "\n".join(lines).encode("utf-8")
             self.send_response(200)

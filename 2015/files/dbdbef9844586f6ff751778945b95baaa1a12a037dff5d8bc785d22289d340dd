@@ -1,0 +1,55 @@
+# Changelog
+
+## 29.12.2026: Outfit, Geheimorte, Tiere und Musik im F8-Menü
+- **Outfit:** Kleidung, Haare, Gesicht und Augen lassen sich direkt im Spiel wechseln, auch per Zufall. In 2025 geht zusätzlich der Aussehen-Editor vom Spiel (unter Extras).
+- **Teleport:** Versteckte Orte und Innenräume, zum Beispiel Museum, Bunker, Kerker, Eis-Labyrinth, Bibliothek, Steinkreis und Ölplattform. Jede Version zeigt, was es bei ihr gibt.
+- **Pferde:** Flügel, Riesenkopf und unsichtbar gehen überall. Skelettpferd und Mumie ab 2017.10, Rentiere und Zauberfelle ab 2018, Ziegenbock, Hirsch, Reh, Bär und Elch in 2020 und 2025.
+- **Rennen:** Neuer Reiter, startet jedes Rennen von überall.
+- **Welt:** Stimmungen wie Vulkan oder Hexensumpf und die Musik vom Spiel zum Auswählen. In 2025 auch Tiefschnee.
+- **Launcher:** Dieser Changelog.
+
+## 29.12.2026: Quests, Urpferde und Reisen
+- **F8-Menü:** Die laufenden Quests stehen jetzt wirklich drin.
+- **2020:** Alle Urpferde stehen beim Händler.
+- **2025:** Die Reisen nach Pandoria, Epona, zum Steinkreis, ins Wolkenreich und in den Zirkus gehen. Dein Pferd will ab und zu kuscheln und bekommt dafür XP.
+- **Launcher:** Zügel, Taschen und Ausrüstung sitzen in der Vorschau richtig.
+
+## 29.12.2026: Schnee und Clubs
+- Schnee auf Bäumen, Gras und Bergen (2014 bis 2020).
+- Clubs behalten ihren ganzen Namen, alte Clubs werden repariert.
+- Du startest wieder dort, wo du aufgehört hast. Tempo und Pferdewerte bleiben eingestellt.
+- Der Zirkus-Himmel verschwindet beim Verlassen.
+- **F8-Menü:** Urpferde spawnen, unter Pferde.
+
+## 28.12.2026: Feste
+- **Launcher:** Feste auswählbar, Weihnachten und Neujahr mit Schnee.
+- Das Postfach geht, Baumeister Donalds Brücke ist da und du kannst den Stall betreten.
+- Ferdinands Pferdemarkt ist immer offen, dazu Event-Pferde und das Wolkenreich.
+- **2025:** Trailblazer-Track und Kleidung.
+
+## 26.12.2026: Schnellere Vorschau
+- **Launcher:** Die Vorschau unter Anpassen läuft auf langsamen PCs deutlich flüssiger.
+
+## 25.12.2026: Versionen 2020 und 2025
+- **Neue Version 2025** (Client vom 03.10.2025) mit Login, Ställen, Shops, Quests und F8-Menü samt Fliegen.
+- **Neue Version 2020** (17.12.2020) mit F8-Menü, Fliegen, Umfärben und allen Listen.
+- Anderes Fell bringt jetzt auch den richtigen Körper mit (Morgan Gen 2 und Co.). Schon kaputte Pferde werden beim Start repariert.
+- **F8-Menü:** Unter Neues Pferd stehen alle Felle mit Suche. In 2018 und 2019 lässt sich der Pferdemarkt öffnen.
+- Neue Spielstände starten im Hof bei Justin.
+- Alte Frida-Reste im Temp-Ordner werden automatisch gelöscht.
+
+## 24.12.2026: Versionen 2017.10, 2018 und 2019
+- **Neue Versionen** 2017.10.25, 2018.09.19 und 2019.05.29 mit F8-Menü, Fliegen und Umfärben.
+- **Launcher:** Spieldateien lassen sich auf der Hauptseite per Link laden und werden automatisch einsortiert. Fehlende Dateien werden angezeigt.
+- **F8-Menü** im Launcher-Look, neu mit Jorvik City, Pandoria, Wolkenreich, Zirkus, Quests, Items, Position merken, Tempo, Schwerkraft, Sichtfeld, Größen und Fotomodus.
+- Fliegen folgt der Maus und bleibt über dem Boden. Teleports gehen auch zu Fuß.
+- Star Coins und Level wirken sofort, Level gehen bis 150.
+- Kleidung und Quest-Belohnungen bleiben im Rucksack. Baumeister Donald hat seinen Text wieder.
+- Abgebrochene Rennen zählen nicht mehr als Bestzeit.
+- Fenster und Vollbild ragen nicht mehr über den Bildschirm hinaus.
+
+## 23.12.2026: Der Launcher und Versionen 2014 bis 2017
+- **Neue Versionen** 2014, 2016 und 2017 (13.02.2017), jede mit eigenen Spielständen.
+- **Launcher:** Er aktualisiert sich selbst, dazu Grafik, Sound und Fenstergröße einstellen, alte Spielstände importieren und die Seite Anpassen mit 3D-Vorschau.
+- Position und Pferdewerte bleiben nach dem Neustart erhalten.
+- Pferdeteile sitzen beim Login richtig, Zügel verschwinden beim Fellwechsel nicht mehr.

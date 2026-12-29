@@ -1,15 +1,20 @@
 {
- "news": "Die laufenden Quests stehen jetzt wirklich im F8-Menü. Alle Urpferde stehen in 2020 beim Händler. In 2025 gehen die Reisen nach Pandoria, Epona, Steinkreis, Wolkenreich und in den Zirkus, und dein Pferd will ab und zu kuscheln (gibt Pferde-XP). Vorschau im Launcher: Zügel, Taschen und Ausrüstung sitzen richtig.",
+ "news": "F8-Menü: Outfit live, geheime Orte und Innenräume, Flügel und Tiere, Musik, Rennen von überall. Launcher: neuer Changelog-Tab.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "264fd7196e6976a5234bc30f0e4caabaa213ece6269196af0d0e380536b6abc5",
-   "size": 15195648
+   "sha256": "e1b2b4411c7db7c625dcb6b2bd6fe22b2eb795dba53a544d7116525a2addb3d0",
+   "size": 15215616
   },
   {
    "path": "README.md",
    "sha256": "c193e5d2b676ee53e23268694de42a5915229b0bbe7ddc4d331452fac30a64fb",
    "size": 29930
+  },
+  {
+   "path": "CHANGELOG.md",
+   "sha256": "dbdbef9844586f6ff751778945b95baaa1a12a037dff5d8bc785d22289d340dd",
+   "size": 3897
   },
   {
    "path": "THIRD_PARTY.md",
@@ -38,13 +43,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "bb07763d0202b35891ae1fe1b5a7032c12bd5026de37d6317b1c3b06fc137b96",
-   "size": 1186816
+   "sha256": "1f4392c0732b77e123d5f8992e2efac40ca7a54e6d6420e26806fcbdb549e836",
+   "size": 1232896
   },
   {
    "path": "tools/overlay/sso_overlay64.dll",
-   "sha256": "a126dee7d967aaf2ce510ec265bc42886e40684b7cfcba966ba43442ce195341",
-   "size": 1350656
+   "sha256": "a8204a97ba106e4fdca62ca615a65a476e62971b26010f92fef8b6a523f65728",
+   "size": 1401344
   },
   {
    "path": "versions/2015/trace_2025.js",
@@ -58,8 +63,8 @@
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "10645bcdef2381464dadacf99b8e88d54a631c09109ce21e3e7ad12824093b5f",
-   "size": 172950
+   "sha256": "6ee0a709f9ceea05d4d210642c56032820e6daaf56382c7bb8028b2f498b67c8",
+   "size": 174523
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -448,8 +453,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "264fd7196e6976a5234bc30f0e4caabaa213ece6269196af0d0e380536b6abc5",
-   "size": 15195648
+   "sha256": "e1b2b4411c7db7c625dcb6b2bd6fe22b2eb795dba53a544d7116525a2addb3d0",
+   "size": 15215616
   }
  ]
 }
