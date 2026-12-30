@@ -1,20 +1,20 @@
 {
- "news": "F8-Menü: Outfit live, geheime Orte und Innenräume, Flügel und Tiere, Musik, Rennen von überall. Launcher: neuer Changelog-Tab.",
+ "news": "Quests: Die Soul-Riders-Story geht jetzt bis zum Ende, Dundull auch. Quests, die auf den nächsten Tag warten, öffnen sich nach ein paar Sekunden. Feste verstecken keine neueren Quests mehr.",
  "files": [
   {
    "path": "SSO.exe",
-   "sha256": "e1b2b4411c7db7c625dcb6b2bd6fe22b2eb795dba53a544d7116525a2addb3d0",
-   "size": 15215616
+   "sha256": "411ad9c1ef7c017472165331e239f4b3e5f1ea5ac98b14f568547c489f900cc7",
+   "size": 15216128
   },
   {
    "path": "README.md",
-   "sha256": "c193e5d2b676ee53e23268694de42a5915229b0bbe7ddc4d331452fac30a64fb",
-   "size": 29930
+   "sha256": "b74440d50313a3b5337c9bf4e4ce60ccbf695de25273b266b42cd6223ceb6175",
+   "size": 29909
   },
   {
    "path": "CHANGELOG.md",
-   "sha256": "dbdbef9844586f6ff751778945b95baaa1a12a037dff5d8bc785d22289d340dd",
-   "size": 3897
+   "sha256": "32089d259a42efa94ea9c3951b3e816682bfb305381db767f55bcb35c11db2b0",
+   "size": 4613
   },
   {
    "path": "THIRD_PARTY.md",
@@ -43,13 +43,13 @@
   },
   {
    "path": "tools/overlay/sso_overlay.dll",
-   "sha256": "1f4392c0732b77e123d5f8992e2efac40ca7a54e6d6420e26806fcbdb549e836",
-   "size": 1232896
+   "sha256": "399153f281c6d8675d527f043eb78c30ab19427179868d437e8186a4eacd3666",
+   "size": 1233408
   },
   {
    "path": "tools/overlay/sso_overlay64.dll",
-   "sha256": "a8204a97ba106e4fdca62ca615a65a476e62971b26010f92fef8b6a523f65728",
-   "size": 1401344
+   "sha256": "92ff90652edd3db462fa31f38c646bffdaaa6af38a1aea5c786593bff7b2d384",
+   "size": 1402368
   },
   {
    "path": "versions/2015/trace_2025.js",
@@ -58,13 +58,13 @@
   },
   {
    "path": "versions/2015/sso_2025.py",
-   "sha256": "0a3d27cb5e44762cb37849ef4e99d5e9a853b44761c818da00562f989a303b32",
-   "size": 13135
+   "sha256": "d82037f413cc5cfee26bf9d53a0981182f78b17dc4fd0a9c299382fac0fbe086",
+   "size": 13327
   },
   {
    "path": "versions/2015/serveur_sso_2014.py",
-   "sha256": "6ee0a709f9ceea05d4d210642c56032820e6daaf56382c7bb8028b2f498b67c8",
-   "size": 174523
+   "sha256": "ba6e3d7aed212d376d767e85a8816630e8e79eea181d05ea5a58e1381eb4c49b",
+   "size": 175048
   },
   {
    "path": "versions/2015/sso_proto_2014.py",
@@ -73,18 +73,18 @@
   },
   {
    "path": "versions/2015/lancer_jeu_2014.py",
-   "sha256": "ba38ba694517c71fee991af5d5ab260f3be75c76847272caf0668880ed5af495",
-   "size": 11284
+   "sha256": "fa042dbed14eb89bfcc79b10586cd025049588d1af6cf8d5f87a1fe0a7b7457f",
+   "size": 11401
   },
   {
    "path": "versions/2015/sso_events.py",
-   "sha256": "a2a1a9557b36d5dc128b6fa7e1a042470c2dcf2c9d59feb565f8a89e4c31e390",
-   "size": 3990
+   "sha256": "0dd7e02299e7e1d49457988a58dbd4cd605a742e709a87c95d4cec29c5bcaa4a",
+   "size": 4787
   },
   {
    "path": "versions/2015/events.json",
-   "sha256": "980def6c72ec8981814c44752a0c4ef987b2c56b618240973fa99eb3fd181267",
-   "size": 10124
+   "sha256": "3e39407a1b3a090edb92517a7bab6d0dfbf16ea9ec3dab8870e2b9ed4785a57c",
+   "size": 10142
   },
   {
    "path": "versions/2015/sso_snow.py",
@@ -123,8 +123,8 @@
   },
   {
    "path": "versions/2015/trace_2014.js",
-   "sha256": "e9c8e2add702c45d9d7dbb6912d7df5f3e379bd161e4422c2d2828373a5bcf68",
-   "size": 23808
+   "sha256": "95e82fb5c7ed0ba14e974c903f249bb4c4a9baadaaad437790de7e069151333a",
+   "size": 24688
   },
   {
    "path": "versions/2015/objets_2015.json",
@@ -453,8 +453,8 @@
   },
   {
    "path": "SSO2015-Launcher.exe",
-   "sha256": "e1b2b4411c7db7c625dcb6b2bd6fe22b2eb795dba53a544d7116525a2addb3d0",
-   "size": 15215616
+   "sha256": "411ad9c1ef7c017472165331e239f4b3e5f1ea5ac98b14f568547c489f900cc7",
+   "size": 15216128
   }
  ]
 }

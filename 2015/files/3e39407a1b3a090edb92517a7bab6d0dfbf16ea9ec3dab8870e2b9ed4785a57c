@@ -1,0 +1,157 @@
+{
+ "titles": [
+  ["", "Kein Event"],
+  ["datum", "Passend zum Datum"],
+  ["halloween", "Halloween"],
+  ["weihnachten", "Weihnachten"],
+  ["neujahr", "Silvester und Neujahr"],
+  ["valentinstag", "Valentinstag"],
+  ["ostern", "Ostern"],
+  ["geburtstag", "Star-Stable-Geburtstag"],
+  ["sommerfest", "Sommerfest"],
+  ["regenbogen", "Regenbogenfest und Wolkenreich"]
+ ],
+ "market": ["Silverglade", "GoldenHills", "FortPinta", "JorvikStable"],
+ "201410": {
+  "halloween": {"week": 156},
+  "weihnachten": {
+   "scripts": [
+    "global/World/SeasonalEvents/Seasonal_AprilFools.SetFileObjectName(\"FO_ChristmasDecorations.pxo\"); global/World/SeasonalEvents/Seasonal_AprilFools.FileObjectLoad();"
+   ]
+  },
+  "neujahr": {
+   "scripts": [
+    "global/World/SeasonalEvents/Seasonal_AprilFools.SetFileObjectName(\"FO_ChristmasDecorations.pxo\"); global/World/SeasonalEvents/Seasonal_AprilFools.FileObjectLoad();",
+    "global/World/SeasonalEvents/Seasonal_ValentinesDay.SetFileObjectName(\"FO_NewYear.pxo\"); global/World/SeasonalEvents/Seasonal_ValentinesDay.FileObjectLoad();"
+   ]
+  },
+  "valentinstag": {
+   "scripts": ["global/World/SeasonalEvents/Seasonal_ValentinesDay.FileObjectLoad();"]
+  },
+  "ostern": {"week": 128},
+  "geburtstag": {"week": 152},
+  "sommerfest": {"week": 140}
+ },
+ "201507": {
+  "normal": 201,
+  "halloween": {"week": 209},
+  "weihnachten": {"week": 215},
+  "neujahr": {"week": 165},
+  "valentinstag": {"week": 171},
+  "ostern": {"week": 179},
+  "geburtstag": {"week": 204},
+  "sommerfest": {"week": 199}
+ },
+ "201602": {
+  "normal": 221,
+  "halloween": {"week": 209},
+  "weihnachten": {"week": 215},
+  "neujahr": {"week": 217},
+  "valentinstag": {"week": 223},
+  "ostern": {"week": 229},
+  "geburtstag": {"week": 204},
+  "sommerfest": {"week": 199}
+ },
+ "201702": {
+  "normal": 273,
+  "halloween": {"week": 259},
+  "weihnachten": {"week": 267},
+  "neujahr": {"week": 269},
+  "valentinstag": {"week": 277},
+  "ostern": {"week": 229},
+  "geburtstag": {"week": 257},
+  "sommerfest": {"week": 245}
+ },
+ "201710": {
+  "normal": 307,
+  "halloween": {"week": 313},
+  "weihnachten": {"week": 319},
+  "neujahr": {"week": 321},
+  "valentinstag": {"week": 277},
+  "ostern": {"week": 284},
+  "geburtstag": {"week": 309},
+  "sommerfest": {"week": 295}
+ },
+ "201809": {
+  "normal": 353,
+  "halloween": {"week": 313},
+  "weihnachten": {"week": 319},
+  "neujahr": {"week": 321},
+  "valentinstag": {"week": 329},
+  "ostern": {"week": 334},
+  "geburtstag": {"week": 361},
+  "sommerfest": {"week": 351},
+  "regenbogen": {"week": 355}
+ },
+ "201905": {
+  "normal": 395,
+  "halloween": {"week": 365},
+  "weihnachten": {"week": 371},
+  "neujahr": {"week": 373},
+  "valentinstag": {"week": 380},
+  "ostern": {"week": 389},
+  "geburtstag": {"week": 361},
+  "sommerfest": {"week": 351},
+  "regenbogen": {"week": 397}
+ },
+ "202012": {
+  "normal": 470,
+  "content": 480,
+  "halloween": {"week": 469},
+  "weihnachten": {"week": 477},
+  "neujahr": {"week": 479},
+  "valentinstag": {"week": 433},
+  "ostern": {
+   "scripts": [
+    "if (global/Seasonal_Easter.IsFileObjectLoaded() == 0) { global/Seasonal_Easter.FileObjectLoad(); }",
+    "if (global/Easter_AideenPlaza.IsFileObjectLoaded() == 0) { global/Easter_AideenPlaza.FileObjectLoad(); }",
+    "if (global/Easter_GovernorsFall.IsFileObjectLoaded() == 0) { global/Easter_GovernorsFall.FileObjectLoad(); }",
+    "if (global/Easter_Shoppingmall.IsFileObjectLoaded() == 0) { global/Easter_Shoppingmall.FileObjectLoad(); }",
+    "if (global/Spring_Decorations.IsFileObjectLoaded() == 0) { global/Spring_Decorations.FileObjectLoad(); }",
+    "if (global/Foaling.IsFileObjectLoaded() == 0) { global/Foaling.FileObjectLoad(); }"
+   ]
+  },
+  "geburtstag": {"week": 466},
+  "sommerfest": {"week": 450},
+  "regenbogen": {
+   "scripts": [
+    "if (global/CloudWorld.IsFileObjectLoaded() == 0) { global/CloudWorld.FileObjectLoad(); }",
+    "if (global/RainbowFestival.IsFileObjectLoaded() == 0) { global/RainbowFestival.FileObjectLoad(); }",
+    "if (global/LeprechaunRainbowGold.IsFileObjectLoaded() == 0) { global/LeprechaunRainbowGold.FileObjectLoad(); }"
+   ]
+  }
+ },
+ "202510": {
+  "normal": 731,
+  "halloween": {
+   "names": ["Halloween", "Halloween_Keep", "Halloween_SoulShardHunt", "Halloween_PumpkinHunt", "Halloween_TheCastleCellar", "Halloween_GallopersGambit", "Halloween_TrailRide", "Halloween_GalloperThompsonChapter1", "Halloween_OnboardingQuests", "Halloween_GUI", "Halloween_2021Exchanges", "HalloweenGhostDailies", "Halloween_Keep_VintageShop", "Halloween_HorseReleaseWeek2", "Halloween_GalloperThompsonChapter2_Part1", "Halloween_GalloperThompsonChapter2_Part2", "Halloween_GalloperMemoryRace", "Halloween_ScarecrowRace", "Halloween_ShardToTokenExchange", "Halloween_WitchesGambit", "Halloween_Riders_Lament", "Halloween_ScottsCryptidQuest", "Halloween_GalloperThompsonChapter3", "Halloween_2025_CauldronBrewing", "Halloween_2025_CauldronBrewing_Week1", "Halloween_2025_CauldronBrewing_Week2", "Halloween_2025_CauldronBrewing_Week3", "Halloween_2025_CauldronBrewing_Week4"]
+  },
+  "weihnachten": {
+   "names": ["WinterFestival_ReturningHorses", "Christmas_MagicChristmasMarket", "WinterFestival_Week1", "WinterFestival_Week2", "WinterFestival_Week3", "Christmas_WorldDecorations", "Christmas_ChristmasEve_MyStable", "ChristmasAideensPlaza", "ChristmasGovernorsFall", "ChristmasInShoppingmall", "Winter_SpotEvents", "Winter_Calendar", "Winter_YuleIntroduction", "Winter2021Festivities_Info1", "Winter2021Festivities_Info2", "Winter2021Festivities_Info3", "Winter_GUI", "WinterFestivity_WinterArcheology", "WinterFestival_YetiQuest_1", "WinterFestival_RideableAnimals", "WinterFestival_PhotoboothWinter", "DeepSnow_GUI", "WinterFestival_DailyChampionship", "WinterFestival_FestivitiesInfo", "Winter_vintage_shop", "Winter_retire_shop"],
+   "scripts": [
+    "global/Settings/Game/SnowToggle.SetDataUInt(1); if(global/DeepSnow.IsFileObjectLoaded()==0){global/DeepSnow.FileObjectLoad();} global/WinterMood.RunScript(\"StartWinterMood\");"
+   ]
+  },
+  "neujahr": {
+   "names": ["WinterFestival_ReturningHorses", "Christmas_MagicChristmasMarket", "WinterFestival_Week1", "WinterFestival_Week2", "WinterFestival_Week3", "WinterFestival_Week4", "WinterFestival_Week5", "Christmas_WorldDecorations", "Christmas_ChristmasEve_MyStable", "ChristmasAideensPlaza", "ChristmasGovernorsFall", "ChristmasInShoppingmall", "Winter_SpotEvents", "Winter_Calendar", "Winter_YuleIntroduction", "NewYear_MagicChristmasMarket", "Winter2021Festivities_Info1", "Winter2021Festivities_Info2", "Winter2021Festivities_Info3", "Winter2021Festivities_Info4", "Winter_GUI", "Winter2021Festivities_Info5", "Winter2021Festivities_Info6", "WinterFestivity_WinterArcheology", "Winter_ChitChat", "NewYear_Chitchat", "WinterFestival_YetiQuest_1", "WinterFestival_YetiQuest_2", "WinterFestival_RideableAnimals", "WinterFestival_PhotoboothWinter", "DeepSnow_GUI", "WinterFestival_DailyChampionship", "WinterFestival_FestivitiesInfo", "Winter_retire_shop"],
+   "scripts": [
+    "global/Settings/Game/SnowToggle.SetDataUInt(1); if(global/DeepSnow.IsFileObjectLoaded()==0){global/DeepSnow.FileObjectLoad();} global/WinterMood.RunScript(\"StartWinterMood\");"
+   ]
+  },
+  "valentinstag": {
+   "names": ["ValentinesDay", "ValentinesShoppingmall", "ValentinesAideensPlaza", "ValentinesGovernorsFall"]
+  },
+  "ostern": {
+   "names": ["EquestrianFestival_MainHub", "JorvikstableOpenHouse", "EquestrianFestival_OpenHouse_EliteCrossCountry", "Spring_TrailRide_RedStringTrailRide", "EquestrianFestival_NarrativeQuest_1", "EquestrianFestival_NarrativeQuest_2", "EquestrianFestival_NarrativeQuest_3", "EquestrianFestival_NarrativeQuest_4", "EquestrianFestival_SabineInMoorland", "EquestrianFestival_DressUp_Rotation1", "EquestrianFestival_PrestigiousRibbon_2025_Week1", "EquestrianFestival_PrestigiousRibbon_2025_Week2", "EquestrianFestival_PrestigiousRibbon_2025_Week3", "EquestrianFestival_PrestigiousRibbon_2025_Week4", "EquestrianFestival_SpringTreasureHunt_Week1", "EquestrianFestival_SpringTreasureHunt_Week2", "EquestrianFestival_SpringTreasureHunt_Week3", "EquestrianFestival_SpringTreasureHunt_Week4", "EquestrianFestival_PerfectFitForAHorseshoe", "Easter", "Spring_Foaling", "Spring_Foaling_2", "Spring_Foaling_3", "Spring_Decorations", "EasterGovernorsFall", "EasterAideensPlaza", "EasterShoppingMall"]
+  },
+  "geburtstag": {
+   "names": ["MagicalHorses_Salesman", "MagicalHorses_WhinfellsGroup1", "Birthday", "Birthday_FreeRiding", "Birthday_HorseShoes", "Birthday_Photobooth", "Birthday_TreasureTrail", "Birthday_BakeCake", "Birthday_Hook", "Birthday_Races", "Birthday_BalloonRaces", "Birthday_Onboarding", "Birthday_TourGuide", "Birthday_AprilFools", "Birthday_Quiz", "MagicalHorses_DruidUnicorn"]
+  },
+  "sommerfest": {
+   "names": ["SummerDaze_ReturningHorses", "SummerDaze_Base", "SummerDaze_RainbowHub", "SummerDaze_FestivalProgression_Week1", "SummerDaze_FestivalProgression_Week2", "SummerDaze_FestivalProgression_Week3", "SummerDaze_FestivalProgression_Week4", "SummerDaze_AideenRebornRace", "SummerDaze_RainbowParade", "SummerDaze_ShibbyTimsChores", "SummerDaze_RainbowRace", "SummerDaze_MemoryGame", "SummerDaze_ButterflyCatching", "SummerDaze_Fishing", "ChineseLanternFestival", "SummerDaze_DailyChampionship", "SummerDaze_Onboarding_Week1", "SummerDaze_Onboarding_Week2", "SummerDaze_Onboarding_Week3", "SummerDaze_Onboarding_Week4", "FortPintaDisco_OpenAllDays", "FortPintaDisco_OpenAllHours", "SummerDaze_Horses", "SummerDaze_ReturningHorses", "SummerDaze_NewHorses", "SummerDaze_Fireworks", "SummerDaze_CrabRave", "Bazaar_BaseEvent", "Bazaar_Mustang", "Bazaar_TennesseeWalker", "Bazaar_AmericanQuarterHorse"]
+  },
+  "regenbogen": {
+   "names": ["SummerDaze_ReturningHorses", "CloudWorld", "RainbowFestival", "LeprechaunRainbowGold", "RainbowFestivalHook", "RainbowFestival_LostClouds", "RainbowFestival_RestoreColors", "RainbowFestival_RestoreRainbow", "RainbowFestival_KatjaAndTheBlizzard_1", "RainbowFestival_MicaJournal_1", "RainbowFestival_MicasCollection_1", "RainbowFestival_KatjaAndTheBlizzard_2", "RainbowFestival_MicaJournal_2", "RainbowFestival_MicasCollection_2", "RainbowFestival_MicasCollection_2"]
+  }
+ }
+}

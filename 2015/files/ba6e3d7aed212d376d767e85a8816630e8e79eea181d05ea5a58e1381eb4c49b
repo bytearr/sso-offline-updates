@@ -83,8 +83,8 @@ sso_proto_2014.after_timer, sso_proto_2014.after_sequence = (12, 0) if VERSION >
 sso_proto_2014.long_header = VERSION >= 202012
 sso_proto_2014.compact = VERSION >= 202510
 # The number went up by one each week. A lower one hides goods and quests that were out by then.
-# The week also decides which festival is on and whether the horse market is open, see sso_events.py.
-CONTENT_VERSION = sso_events.week(VERSION, 200)
+# An older festival gets its week from the start script instead, see sso_events.py.
+CONTENT_VERSION = sso_events.content(VERSION, 200)
 LISTS = {201602: "2016", 201702: "2017", 201710: "2017-10", 201809: "2018", 201905: "2019", 202012: "2020", 202510: "2025"}.get(VERSION, "2015")  # game data lists; 2014 only has things 2015 has too
 # Item definitions extracted from the game's Data/Manager.pxo: item id -> object name.
 OBJECT_NAMES_PATH = ROOT / f"objets_{LISTS}.json"
@@ -510,7 +510,6 @@ MAX_REPUTATION = 65535 if VERSION < 202510 else 999999  # a short number before
 TRANSPORT_ITEM = 4873
 APPEARANCE_ITEM = 4870
 REPUTATION_BUY_ITEM = 2188
-SLEEP_OVER_ITEM = 1372
 
 
 def level_points(faction: int) -> list[int] | tuple[int, ...]:
@@ -697,6 +696,7 @@ def repair_breeds(save: dict) -> None:
     world_bodies.update({int(h["number"]): body_of(h.get("sale_id")) for h in save.get("horses") or []})
 
 
+CLOTHES_KINDS = ("26", "13", "27", "2", "3", "6", "5", "4", "24")  # their numbers in the wardrobe, by place in the clothes
 FACE_OR_EYES = {0: 3, 2: 7}  # place in the clothes -> place in the look
 
 
@@ -938,6 +938,13 @@ def assign_stalls(save: dict) -> None:
         used.add(free)
 
 
+def first_horse(horse: dict) -> int:
+    """1 for the horse the rider got at the start (number 1). The Soul Riders story goes on only while riding it,
+    and hair styles work only for it. Without number 1 the oldest horse takes its place."""
+    numbers = [int(h["number"]) for h in (save_cache or {}).get("horses") or []]
+    return int(int(horse["number"]) == min(numbers, default=1))
+
+
 def write_horse_2017(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None:
     """Since 2017.02.13 (reader 0x429200): the items are ids in the order of the slots."""
     w.u8(1)  # 1 = the long form with the part after the breed
@@ -956,7 +963,7 @@ def write_horse_2017(w: Writer, horse: dict, pos: tuple[float, float, float]) ->
     w.u8(0x0F)
     w.u32(int(horse.get("sale_id") or horse.get("sale") or 0))
     w.u8(0)
-    w.u8(0)
+    w.u8(first_horse(horse))
     w.u8(int(horse.get("stall") or 0))
     # strength, discipline, swiftness, agility, endurance; only one byte each here
     for value in (list(horse.get("stats") or []) + [0] * 5)[:5]:
@@ -993,9 +1000,9 @@ def write_horse_2017_10(w: Writer, horse: dict, pos: tuple[float, float, float])
     if VERSION >= 202012:
         w.u8(int(horse.get("stall") or 0))
         w.u32(0)
-        w.u8(0)
+        w.u8(first_horse(horse))
     else:
-        w.u8(0)
+        w.u8(first_horse(horse))
         w.u8(int(horse.get("stall") or 0))
     for value in (list(horse.get("stats") or []) + [0] * 5)[:5]:
         w.u8(max(0, min(255, int(value))))
@@ -1011,7 +1018,7 @@ def write_horse(w: Writer, horse: dict, pos: tuple[float, float, float]) -> None
     if VERSION >= 201702:
         write_horse_2017(w, horse, pos)
         return
-    w.u8(0)
+    w.u8(first_horse(horse))
     w.u8(int(horse.get("stall") or 0))  # client horse field +80: stable box number
     for _ in range(5):
         w.u8(0)
@@ -1442,7 +1449,7 @@ def write_horse_2025(w: sso_2025.Writer, horse: dict, pos: tuple[float, float, f
     w.raw(bytes(16))
     w.u32(horse_xp_for_level(level))
     w.u32(horse_xp_for_level(level + 1))
-    w.raw(bytes(3))
+    w.raw(bytes((first_horse(horse), 0, 0)))
     for value in (list(horse.get("stats") or []) + [0] * 5)[:5]:
         w.u8(max(0, min(255, int(value))))
 
@@ -1542,8 +1549,8 @@ def build_player_2025(save: dict) -> bytes:
     for quest in quests:
         rest.u32(int(quest["id"]))
         rest.u8(int(quest.get("state") or 0))
+        rest.u32(days_since(quest))
         rest.u32(int(quest.get("data") or 0))
-        rest.u32(int(quest.get("x") or 0))
         rest.u8(0)
     places = [d for d in save.get("discovered") or [] if isinstance(d, dict) and int(d.get("id") or 0) in LOCATIONS]
     rest.u32(len(places))
@@ -1627,7 +1634,7 @@ def build_player_create(save: dict) -> bytes:
             w.u16(qid)
         w.u8(state)
         w.u8(int(quest.get("data") or 0) & 0xFF)
-        w.u16(int(quest.get("x") or 0) & 0xFFFF)
+        w.u16(days_since(quest) & 0xFFFF)
     # Places (read by CPXLocationManager): u32 home stable id, u32 count, then per discovered
     # location: u16 id, u16 state, u32 extra. Unknown ids would crash the client's lookup.
     home = int(save.get("home_stable") or 0)
@@ -1822,6 +1829,13 @@ def repair_reputation(save: dict) -> None:
         entry["level"] = rep_level(int(entry.get("points") or 0), int(entry.get("faction") or 0))
     save["reputation_repaired"] = True
     write_save(save)
+
+
+def days_since(quest: dict) -> int:
+    """The days since a quest was finished. Some quests only open a day after the one before them, and the
+    game counts on the server for that. A new login is always a new day, so nobody has to wait."""
+    days = int(quest.get("x") or 0)
+    return max(days, 1) if int(quest.get("state") or 0) == 5 else days
 
 
 def reopen_daily(save: dict) -> bool:
@@ -2089,9 +2103,12 @@ def cheat(query: dict) -> dict:
     """Test menu: change the save and, where the client allows it, the running game.
 
     level, access, first, last, shillings, starcoins; horse_name / horse_level (ridden horse),
-    horse_new=<item id of a coat> [name], horse_add=<sale id> [name], horse_ride=<number>, horse_delete=<number>; offers=1 lists the sale ids;
+    wear=<place>:<object name>, wardrobe=1 lists the clothes, horse_new=<item id of a coat> [name], horse_add=<sale id> [name], horse_ride=<number>, horse_delete=<number>; offers=1 lists the sale ids;
     item=<name> [qty]; quest_reset=<id>; discover=1; race_reset=1; quests=<text> and items=<text> search the lists.
     """
+    if "wear" in query:  # "place:object name", the rider's clothes; the menu shows them at once
+        place, _, name = query["wear"].partition(":")
+        apply_look_update({"clothes": {place: name}})
     save = load_save()
     live = False
     changed = False
@@ -2211,6 +2228,18 @@ def cheat(query: dict) -> dict:
         "stats": ",".join(str(int(v)) for v in (current_horse(save).get("stats") or [0] * 5)[:5]),
         "equip": "|".join(str(n or "") for n in (current_horse(save).get("equipment") or HORSE_DEFAULT_EQUIPMENT)[:13]),
     }
+    look = (list(save.get("look") or []) + sso_2025.LOOK)[:8]
+    state["clothes"] = "|".join(
+        f"{('Gesicht', '', 'Augen')[place]}_{look[FACE_OR_EYES[place]]:02d}" if VERSION >= 202510 and place in FACE_OR_EYES else str(name or "")
+        for place, name in enumerate((list(save.get("clothes") or RIDER_DEFAULT) + [""] * 9)[:9]))
+    if "wear" in query:
+        state["worn"] = OBJECT_IDS.get(query["wear"].partition(":")[2], 0)
+    if "wardrobe" in query:
+        slots = WARDROBE.get("slots") or {}
+        state["wardrobe"] = [(place, item["n"], item["l"]) for place, kind in enumerate(CLOTHES_KINDS) for item in slots.get(kind) or []]
+    if "races" in query:  # 2014 and 2015 have no list of their own; the menu leaves out what the game does not have
+        path = ROOT / f"competitions_{LISTS}.json"
+        state["races"] = sorted((name, number) for number, name in _load_json_dict(path if path.exists() else ROOT / "competitions_2016.json").items())
     if "quests" in query:
         # the open ones first; with a text also the others whose number or name has it
         states = {int(q.get("id") or 0): int(q.get("state") or 0) for q in save.get("quests") or []}
@@ -2476,7 +2505,8 @@ def handle_overnight(addr, client, body: bytes) -> None:
 
     Body: u32 count, then count quest ids. Reply 44: u32 0, u32 Star Coin balance.
     The client clears the overnight lock locally after sending, then writes the
-    balance from reply 44 into PlayerStarMoney. Price is item 1372 BuySleepOver, 75 SC.
+    balance from reply 44 into PlayerStarMoney. It was item 1372 BuySleepOver for 75 SC, here it is free:
+    the F8 menu asks for it as soon as a quest waits for the next day.
     """
     if len(body) < 4:
         log(f"overnight ignored short body={body.hex()}")
@@ -2487,12 +2517,7 @@ def handle_overnight(addr, client, body: bytes) -> None:
         return
     quest_ids = [struct.unpack_from("<I", body, 4 + 4 * i)[0] for i in range(count)]
     save = load_save()
-    price = _shop_price(SLEEP_OVER_ITEM, "star_coins")
     balance = int(save.get("star_coins") or 0)
-    if count == 0 or price <= 0 or balance < price:
-        send_star_coins(addr, client, balance)
-        log(f"overnight refused quests={quest_ids} star_coins={balance} price={price}")
-        return
     unlocked = save.setdefault("overnight_unlocked", [])
     if not isinstance(unlocked, list):
         unlocked = save["overnight_unlocked"] = []
@@ -2509,10 +2534,9 @@ def handle_overnight(addr, client, body: bytes) -> None:
             quests.append({"id": quest_id, "state": 1, "data": 0, "x": 0})
         else:
             found.update({"state": 1, "data": 0, "x": 0})
-    save["star_coins"] = balance - price
     write_save(save)
-    send_star_coins(addr, client, int(save["star_coins"]))
-    log(f"overnight unlocked {quest_ids} star_coins={save['star_coins']}")
+    send_star_coins(addr, client, balance)
+    log(f"overnight unlocked {quest_ids}")
 
 
 def handle_achievement_2018(addr, client, body: bytes) -> None:
@@ -3979,10 +4003,12 @@ class Handler(BaseHTTPRequestHandler):
             if query.get("format") != "text":
                 self._send(state)
                 return
-            lines = [f"{k}={v}" for k, v in state.items() if k not in ("horses", "offers", "sales", "quests", "items")]
+            lines = [f"{k}={v}" for k, v in state.items() if k not in ("horses", "offers", "sales", "quests", "items", "wardrobe", "races")]
             lines += [f"horse={h['number']}|{h['level']}|{h['name']}" for h in state["horses"]]
             lines += [f"offer={sale}|{label}" for sale, label in state.get("offers", [])]
             lines += [f"quest={quest}|{now}|{where}" for quest, now, where in state.get("quests", [])]
+            lines += [f"cloth={place}|{name}|{label}" for place, name, label in state.get("wardrobe", [])]
+            lines += [f"race={number}|{name}" for name, number in state.get("races", [])]
             lines += [f"item={name}" for name in state.get("items", [])]
             data = "\n".join(lines).encode("utf-8")
             self.send_response(200)
